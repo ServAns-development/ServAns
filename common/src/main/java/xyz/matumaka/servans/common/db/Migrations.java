@@ -46,7 +46,16 @@ public final class Migrations {
     private static List<List<String>> all(Dialect dialect) {
         List<List<String>> migrations = new ArrayList<>();
         migrations.add(version1(dialect));
+        migrations.add(version2(dialect));
         return migrations;
+    }
+
+    private static List<String> version2(Dialect dialect) {
+        List<String> sql = new ArrayList<>();
+        sql.add("ALTER TABLE plugins ADD COLUMN website VARCHAR(500) NOT NULL DEFAULT ''");
+        sql.add("ALTER TABLE plugins ADD COLUMN author VARCHAR(200) NOT NULL DEFAULT ''");
+        sql.add("ALTER TABLE plugins ADD COLUMN description VARCHAR(500) NOT NULL DEFAULT ''");
+        return sql;
     }
 
     private static List<String> version1(Dialect dialect) {

@@ -212,12 +212,15 @@ public final class DataStore {
             return;
         }
         try (PreparedStatement insert = connection.prepareStatement(
-            "INSERT INTO plugins (server_id, name, version, updated_at) VALUES (?, ?, ?, ?)")) {
+            "INSERT INTO plugins (server_id, name, version, website, author, description, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")) {
             for (PluginEntry plugin : bundle.plugins()) {
                 insert.setString(1, bundle.server().id());
                 insert.setString(2, plugin.name());
                 insert.setString(3, plugin.version());
-                insert.setLong(4, bundle.ts());
+                insert.setString(4, plugin.website());
+                insert.setString(5, plugin.author());
+                insert.setString(6, plugin.description());
+                insert.setLong(7, bundle.ts());
                 insert.addBatch();
             }
             insert.executeBatch();

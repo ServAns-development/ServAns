@@ -166,7 +166,22 @@ public final class MetricsCollector {
     private List<PluginEntry> scanPlugins() {
         return Arrays.stream(Bukkit.getPluginManager().getPlugins())
             .filter(plugin -> !plugin.getName().equals("ServAns"))
-            .map(plugin -> new PluginEntry(plugin.getName(), plugin.getDescription().getVersion()))
+            .map(plugin -> {
+                var description = plugin.getDescription();
+                List<String> authors = description.getAuthors();
+                String author = String.join(", ", authors);
+                return new PluginEntry(
+                    plugin.getName(),
+                    description.getVersion(),
+                    description.getWebsite(),
+                    oneLine(author),
+                    oneLine(description.getDescription())
+                );
+            })
             .toList();
+    }
+
+    private static String oneLine(String value) {
+        return value == null ? null : value.replaceAll("\\s+", " ").trim();
     }
 }

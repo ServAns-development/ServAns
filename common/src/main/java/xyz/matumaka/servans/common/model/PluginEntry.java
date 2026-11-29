@@ -1,8 +1,15 @@
 package xyz.matumaka.servans.common.model;
 
-public record PluginEntry(String name, String version) {
+public record PluginEntry(String name, String version, String website, String author, String description) {
     public PluginEntry {
-        name = name == null || name.isBlank() ? "unknown" : name.trim();
-        version = version == null || version.isBlank() ? "unknown" : version.trim();
+        name = text(name, "unknown");
+        version = text(version, "unknown");
+        website = text(website, "");
+        author = text(author, "");
+        description = text(description, "");
+    }
+
+    private static String text(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
     }
 }

@@ -231,6 +231,9 @@ public final class CloudUploader implements AutoCloseable {
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("name", plugin.name());
                 entry.put("version", plugin.version());
+                entry.put("website", plugin.website());
+                entry.put("author", plugin.author());
+                entry.put("description", plugin.description());
                 plugins.add(entry);
             }
             root.put("plugins", plugins);

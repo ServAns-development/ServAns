@@ -73,7 +73,7 @@ class StorageTest {
             now, server, 2, 19.95, 19.8, 19.6, 8.4,
             900L * 1024 * 1024, 4096L * 1024 * 1024, 17.25, 90_000L,
             List.of(new WorldSample("world", 120, 450, 2)),
-            List.of(new PluginEntry("EssentialsX", "2.21.0")),
+            List.of(new PluginEntry("EssentialsX", "2.21.0", "https://essentialsx.net", "EssentialsX Team", "Essential commands for Bukkit servers")),
             List.of(new OnlinePlayer(uuid.toString(), "Alex", "world", 37)),
             3, 1
         );
