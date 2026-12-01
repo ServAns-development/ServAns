@@ -246,6 +246,9 @@ public final class CloudUploader implements AutoCloseable {
             entry.put("name", player.name());
             entry.put("world", player.world());
             entry.put("ping", player.ping());
+            if (player.ip() != null && !player.ip().isEmpty()) {
+                entry.put("ip", player.ip());
+            }
             online.add(entry);
         }
         root.put("online", online);

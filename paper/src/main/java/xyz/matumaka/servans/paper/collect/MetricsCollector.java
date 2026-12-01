@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import xyz.matumaka.servans.common.ServAnsLogger;
 import xyz.matumaka.servans.common.config.CollectionSettings;
+import xyz.matumaka.servans.common.config.PrivacySettings;
 import xyz.matumaka.servans.common.model.OnlinePlayer;
 import xyz.matumaka.servans.common.model.PluginEntry;
 import xyz.matumaka.servans.common.model.SampleBundle;
@@ -30,13 +31,14 @@ public final class MetricsCollector {
     private final ActivityCounters counters;
     private final CloudUploader uploader;
     private volatile CollectionSettings settings;
+    private volatile PrivacySettings privacy;
     private final ServAnsLogger logger;
     private final boolean folia;
     private volatile List<PluginEntry> plugins;
     private volatile long pluginsScannedAt;
     private volatile PlatformScheduler.Cancellable task;
 
-    public MetricsCollector(Plugin plugin, DataStore store, PlatformScheduler scheduler, AsyncWorker worker, ServerDescriptor descriptor, ActivityCounters counters, CloudUploader uploader, CollectionSettings settings, ServAnsLogger logger, boolean folia) {
+    public MetricsCollector(Plugin plugin, DataStore store, PlatformScheduler scheduler, AsyncWorker worker, ServerDescriptor descriptor, ActivityCounters counters, CloudUploader uploader, CollectionSettings settings, PrivacySettings privacy, ServAnsLogger logger, boolean folia) {
         this.plugin = plugin;
         this.store = store;
         this.scheduler = scheduler;
@@ -45,6 +47,7 @@ public final class MetricsCollector {
         this.counters = counters;
         this.uploader = uploader;
         this.settings = settings;
+        this.privacy = privacy == null ? PrivacySettings.defaults() : privacy;
         this.logger = logger;
         this.folia = folia;
     }
@@ -77,6 +80,13 @@ public final class MetricsCollector {
         }
     }
 
+    /** Applies the dashboard privacy settings; IP collection takes effect on the next sample. */
+    public void applyPrivacy(PrivacySettings next) {
+        if (next != null) {
+            privacy = next;
+        }
+    }
+
     private void schedule() {
         task = scheduler.repeatGlobal(this::collect, 5_000L, settings.intervalSeconds() * 1000L);
     }
@@ -98,8 +108,10 @@ public final class MetricsCollector {
             long now = System.currentTimeMillis();
             List<OnlinePlayer> online = new ArrayList<>();
             if (settings.onlinePlayers()) {
+                boolean storeIps = privacy.storeIps();
                 for (Player player : Bukkit.getOnlinePlayers()) {
-                    online.add(new OnlinePlayer(player.getUniqueId().toString(), player.getName(), player.getWorld().getName(), player.getPing()));
+                    String ip = storeIps ? address(player) : "";
+                    online.add(new OnlinePlayer(player.getUniqueId().toString(), player.getName(), player.getWorld().getName(), player.getPing(), ip));
                 }
             }
             List<WorldSample> worlds = settings.worldStats() && !folia ? scanWorlds() : List.of();
@@ -136,8 +148,19 @@ public final class MetricsCollector {
         }
     }
 
-    private List<WorldSample> scanWorlds() {
-        List<WorldSample> worlds = new ArrayList<>();
+    private static String address(Player player) {
+        try {
+            java.net.InetSocketAddress socket = player.getAddress();
+            if (socket == null || socket.getAddress() == null) {
+                return "";
+            }
+            return socket.getAddress().getHostAddress();
+        } catch (RuntimeException ignored) {
+            return "";
+        }
+    }
+
+    private List<WorldSample> scanWorlds() {        List<WorldSample> worlds = new ArrayList<>();
         for (World world : Bukkit.getWorlds()) {
             worlds.add(new WorldSample(world.getName(), world.getLoadedChunks().length, world.getEntities().size(), world.getPlayers().size()));
         }

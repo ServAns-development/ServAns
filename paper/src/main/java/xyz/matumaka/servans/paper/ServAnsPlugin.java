@@ -51,7 +51,7 @@ public final class ServAnsPlugin extends JavaPlugin {
             sessions = new SessionTracker(store, worker, descriptor.id(), counters);
             getServer().getPluginManager().registerEvents(sessions, this);
             uploader = new CloudUploader(settings.cloud(), getDescription().getVersion(), logger);
-            collector = new MetricsCollector(this, store, scheduler, worker, descriptor, counters, uploader, settings.collection(), logger, PaperScheduler.isFolia());
+            collector = new MetricsCollector(this, store, scheduler, worker, descriptor, counters, uploader, settings.collection(), settings.privacy(), logger, PaperScheduler.isFolia());
             collector.start();
             maintenance = new MaintenanceService(database, settings.retention(), logger);
             scheduleMaintenance(settings.maintenance().intervalSeconds());
@@ -133,6 +133,7 @@ public final class ServAnsPlugin extends JavaPlugin {
         }
         if (collector != null) {
             collector.applySettings(next.collection());
+            collector.applyPrivacy(next.privacy());
         }
         if (maintenance != null) {
             maintenance.updateRetention(next.retention());
