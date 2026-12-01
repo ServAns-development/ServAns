@@ -124,7 +124,7 @@ Content-Type: application/json
 The payload includes:
 
 - timestamp, online players, joins and leaves
-- TPS 1m/5m/15m, MSPT, memory used/max, CPU and uptime
+- TPS 1m/5m/15m, MSPT, memory used/max, CPU, disk used/total and uptime
 - server name, software, Minecraft version and max players
 - per-world chunks, entities and players
 - plugin list when the scan runs
@@ -141,7 +141,7 @@ Every sample interval, on the server thread:
 
 - Online players with world and ping
 - TPS (1m, 5m, 15m) and MSPT
-- Used and maximum JVM memory, process CPU load, uptime
+- Used and maximum JVM memory, process CPU load, disk used/total, uptime
 - Loaded chunks, entities and players per world (Paper/Purpur only)
 - Join and leave counts for the interval
 - Server software, Minecraft version and maximum players

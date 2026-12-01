@@ -18,8 +18,33 @@ public record SampleBundle(
     List<PluginEntry> plugins,
     List<OnlinePlayer> online,
     int joins,
-    int leaves
+    int leaves,
+    long diskUsed,
+    long diskTotal
 ) {
+    /** Backwards-compatible constructor for callers without disk metrics. */
+    public SampleBundle(
+        long ts,
+        ServerDescriptor server,
+        int players,
+        double tps1,
+        double tps5,
+        double tps15,
+        double mspt,
+        long ramUsed,
+        long ramMax,
+        double cpu,
+        long uptime,
+        List<WorldSample> worlds,
+        List<PluginEntry> plugins,
+        List<OnlinePlayer> online,
+        int joins,
+        int leaves
+    ) {
+        this(ts, server, players, tps1, tps5, tps15, mspt, ramUsed, ramMax, cpu, uptime,
+            worlds, plugins, online, joins, leaves, 0L, 0L);
+    }
+
     public SampleBundle {
         if (server == null) {
             throw new IllegalArgumentException("server descriptor is required");
@@ -38,6 +63,8 @@ public record SampleBundle(
         online = online == null ? List.of() : List.copyOf(online);
         joins = Math.max(0, joins);
         leaves = Math.max(0, leaves);
+        diskUsed = Math.max(0L, diskUsed);
+        diskTotal = Math.max(diskUsed, diskTotal);
     }
 
     private static double clampTps(double value) {

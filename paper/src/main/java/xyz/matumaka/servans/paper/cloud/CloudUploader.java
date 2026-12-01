@@ -203,6 +203,8 @@ public final class CloudUploader implements AutoCloseable {
         root.put("ramMax", bundle.ramMax());
         root.put("cpu", bundle.cpu());
         root.put("uptime", bundle.uptime());
+        root.put("diskUsed", bundle.diskUsed());
+        root.put("diskTotal", bundle.diskTotal());
         root.put("joins", bundle.joins());
         root.put("leaves", bundle.leaves());
 

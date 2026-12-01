@@ -115,6 +115,15 @@ public final class MetricsCollector {
                 }
             }
             List<WorldSample> worlds = settings.worldStats() && !folia ? scanWorlds() : List.of();
+            long diskTotal = 0L;
+            long diskUsed = 0L;
+            try {
+                java.io.File root = Bukkit.getWorldContainer();
+                diskTotal = root.getTotalSpace();
+                diskUsed = Math.max(0L, diskTotal - root.getUsableSpace());
+            } catch (Throwable ignored) {
+                // Disk metrics are best-effort and must never break a sample.
+            }
             List<PluginEntry> pluginSnapshot = null;
             if (settings.plugins()) {
                 if (plugins == null || now - pluginsScannedAt > settings.pluginScanIntervalMillis()) {
@@ -139,7 +148,9 @@ public final class MetricsCollector {
                 pluginSnapshot,
                 online,
                 counters.takeJoins(),
-                counters.takeLeaves()
+                counters.takeLeaves(),
+                diskUsed,
+                diskTotal
             );
             worker.execute(() -> store.recordSample(bundle));
             uploader.upload(bundle);
