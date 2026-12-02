@@ -61,6 +61,7 @@ public final class ServAnsPlugin extends JavaPlugin {
                 logger.info("Sending analytics to " + settings.cloud().url() + " and loading settings from the dashboard");
             } else {
                 logger.warn("No dashboard key configured. Create a server at " + settings.cloud().url() + ", then paste its key into cloud.key in config.yml.");
+                getServer().getPluginManager().disablePlugin(this);
             }
         } catch (Throwable error) {
             logger.error("Could not enable ServAns", error);
