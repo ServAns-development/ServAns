@@ -47,7 +47,14 @@ public final class Migrations {
         List<List<String>> migrations = new ArrayList<>();
         migrations.add(version1(dialect));
         migrations.add(version2(dialect));
+        migrations.add(version3(dialect));
         return migrations;
+    }
+
+    private static List<String> version3(Dialect dialect) {
+        List<String> sql = new ArrayList<>();
+        sql.add("ALTER TABLE plugins ADD COLUMN api_version VARCHAR(32) NOT NULL DEFAULT ''");
+        return sql;
     }
 
     private static List<String> version2(Dialect dialect) {

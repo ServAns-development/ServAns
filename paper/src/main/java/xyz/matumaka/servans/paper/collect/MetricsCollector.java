@@ -265,6 +265,7 @@ public final class MetricsCollector {
                 return new PluginEntry(
                     plugin.getName(),
                     description.getVersion(),
+                    description.getAPIVersion(),
                     description.getWebsite(),
                     oneLine(author),
                     oneLine(description.getDescription())
