@@ -37,6 +37,7 @@ public final class MetricsCollector {
     private volatile List<PluginEntry> plugins;
     private volatile long pluginsScannedAt;
     private volatile PlatformScheduler.Cancellable task;
+    private volatile MetricsSnapshot latest;
 
     public MetricsCollector(Plugin plugin, DataStore store, PlatformScheduler scheduler, AsyncWorker worker, ServerDescriptor descriptor, ActivityCounters counters, CloudUploader uploader, CollectionSettings settings, PrivacySettings privacy, ServAnsLogger logger, boolean folia) {
         this.plugin = plugin;
@@ -50,6 +51,7 @@ public final class MetricsCollector {
         this.privacy = privacy == null ? PrivacySettings.defaults() : privacy;
         this.logger = logger;
         this.folia = folia;
+        this.latest = live();
     }
 
     public void start() {
@@ -103,6 +105,67 @@ public final class MetricsCollector {
         collect();
     }
 
+    /**
+     * Returns the most recent sample. Before the first sample has been collected this
+     * falls back to live values so commands and placeholders never report empty data.
+     */
+    public MetricsSnapshot snapshot() {
+        MetricsSnapshot current = latest;
+        return current != null ? current : live();
+    }
+
+    private MetricsSnapshot live() {
+        long[] disk = diskUsage();
+        return new MetricsSnapshot(
+            Bukkit.getOnlinePlayers().size(),
+            descriptor.maxPlayers(),
+            tps(0),
+            tps(1),
+            tps(2),
+            mspt(),
+            Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory(),
+            Runtime.getRuntime().maxMemory(),
+            SystemMetrics.cpuPercent(),
+            SystemMetrics.uptimeMillis(),
+            disk[0],
+            disk[1],
+            List.of(),
+            System.currentTimeMillis()
+        );
+    }
+
+    private static MetricsSnapshot fromBundle(SampleBundle bundle) {
+        return new MetricsSnapshot(
+            bundle.players(),
+            bundle.server().maxPlayers(),
+            bundle.tps1(),
+            bundle.tps5(),
+            bundle.tps15(),
+            bundle.mspt(),
+            bundle.ramUsed(),
+            bundle.ramMax(),
+            bundle.cpu(),
+            bundle.uptime(),
+            bundle.diskUsed(),
+            bundle.diskTotal(),
+            bundle.worlds(),
+            bundle.ts()
+        );
+    }
+
+    private static long[] diskUsage() {
+        long diskTotal = 0L;
+        long diskUsed = 0L;
+        try {
+            java.io.File root = Bukkit.getWorldContainer();
+            diskTotal = root.getTotalSpace();
+            diskUsed = Math.max(0L, diskTotal - root.getUsableSpace());
+        } catch (Throwable ignored) {
+            // Disk metrics are best-effort and must never break a sample.
+        }
+        return new long[]{diskUsed, diskTotal};
+    }
+
     private void collect() {
         try {
             long now = System.currentTimeMillis();
@@ -115,15 +178,9 @@ public final class MetricsCollector {
                 }
             }
             List<WorldSample> worlds = settings.worldStats() && !folia ? scanWorlds() : List.of();
-            long diskTotal = 0L;
-            long diskUsed = 0L;
-            try {
-                java.io.File root = Bukkit.getWorldContainer();
-                diskTotal = root.getTotalSpace();
-                diskUsed = Math.max(0L, diskTotal - root.getUsableSpace());
-            } catch (Throwable ignored) {
-                // Disk metrics are best-effort and must never break a sample.
-            }
+            long[] disk = diskUsage();
+            long diskUsed = disk[0];
+            long diskTotal = disk[1];
             List<PluginEntry> pluginSnapshot = null;
             if (settings.plugins()) {
                 if (plugins == null || now - pluginsScannedAt > settings.pluginScanIntervalMillis()) {
@@ -152,6 +209,7 @@ public final class MetricsCollector {
                 diskUsed,
                 diskTotal
             );
+            latest = fromBundle(bundle);
             worker.execute(() -> store.recordSample(bundle));
             uploader.upload(bundle);
         } catch (Throwable error) {

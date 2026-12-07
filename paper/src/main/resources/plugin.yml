@@ -10,3 +10,13 @@ softdepend:
   - PlaceholderAPI
   - Vault
   - LuckPerms
+commands:
+  servans:
+    description: Show ServAns server statistics or reload the plugin config
+    usage: /servans <status|tps|mspt|stats|reload>
+    permission: servans.command
+    permission-message: You do not have permission to use ServAns commands.
+permissions:
+  servans.command:
+    description: Allows using /servans status, /servans tps and /servans reload
+    default: op

@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class CloudUploader implements AutoCloseable {
     private static final int MAX_QUEUED_SAMPLES = 20;
 
-    private final CloudSettings settings;
+    private volatile CloudSettings settings;
     private final ServAnsLogger logger;
     private final String userAgent;
     private final HttpClient client;
@@ -42,6 +42,8 @@ public final class CloudUploader implements AutoCloseable {
     private final AtomicInteger queued = new AtomicInteger();
     private volatile long lastFailureLog;
     private volatile String lastFailure;
+    private volatile long lastSuccessAt;
+    private volatile long lastFailureAt;
 
     public CloudUploader(CloudSettings settings, String pluginVersion, ServAnsLogger logger) {
         this.settings = settings;
@@ -65,6 +67,28 @@ public final class CloudUploader implements AutoCloseable {
 
     public CloudSettings settings() {
         return settings;
+    }
+
+    /** Applies cloud settings changed by a config reload without restarting the plugin. */
+    public void applySettings(CloudSettings next) {
+        if (next != null) {
+            settings = next;
+        }
+    }
+
+    /** Human-readable dashboard connection state used by commands and placeholders. */
+    public String status() {
+        if (!settings.configured()) {
+            return "not configured";
+        }
+        if (lastSuccessAt == 0L) {
+            return lastFailureAt == 0L ? "connecting" : "offline";
+        }
+        return lastSuccessAt >= lastFailureAt ? "online" : "offline";
+    }
+
+    public long lastSuccessAt() {
+        return lastSuccessAt;
     }
 
     /**
@@ -94,6 +118,8 @@ public final class CloudUploader implements AutoCloseable {
             int status = response.statusCode();
             String body = response.body();
             if (status >= 200 && status < 300 && body != null && !body.isBlank()) {
+                lastSuccessAt = System.currentTimeMillis();
+                lastFailure = null;
                 return SettingsJson.parseJson(body, base);
             }
             if (status == 401 || status == 403) {
@@ -158,6 +184,7 @@ public final class CloudUploader implements AutoCloseable {
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 int status = response.statusCode();
                 if (status >= 200 && status < 300) {
+                    lastSuccessAt = System.currentTimeMillis();
                     if (lastFailure != null) {
                         logger.info("Dashboard connection restored");
                         lastFailure = null;
@@ -259,6 +286,7 @@ public final class CloudUploader implements AutoCloseable {
 
     private void warn(String message) {
         long now = System.currentTimeMillis();
+        lastFailureAt = now;
         if (message.equals(lastFailure) && now - lastFailureLog < 60_000L) {
             return;
         }

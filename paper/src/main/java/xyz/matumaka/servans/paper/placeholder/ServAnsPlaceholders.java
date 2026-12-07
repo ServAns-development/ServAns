@@ -1,0 +1,157 @@
+package xyz.matumaka.servans.paper.placeholder;
+
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.OfflinePlayer;
+import org.jetbrains.annotations.NotNull;
+import xyz.matumaka.servans.common.model.WorldSample;
+import xyz.matumaka.servans.common.util.Time;
+import xyz.matumaka.servans.paper.ServAnsPlugin;
+import xyz.matumaka.servans.paper.collect.MetricsSnapshot;
+
+import java.util.Locale;
+
+/**
+ * PlaceholderAPI expansion for ServAns.
+ *
+ * <p>Values are read from the latest collected sample, so scoreboards, tab lists and
+ * holograms stay in sync with the data sent to the dashboard.</p>
+ */
+public final class ServAnsPlaceholders extends PlaceholderExpansion {
+    private final ServAnsPlugin plugin;
+
+    public ServAnsPlaceholders(ServAnsPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public @NotNull String getIdentifier() {
+        return "servans";
+    }
+
+    @Override
+    public @NotNull String getAuthor() {
+        return "matumaka";
+    }
+
+    @Override
+    public @NotNull String getVersion() {
+        return plugin.getDescription().getVersion();
+    }
+
+    @Override
+    public boolean persist() {
+        return true;
+    }
+
+    @Override
+    public String onRequest(OfflinePlayer player, String params) {
+        String key = params == null ? "" : params.toLowerCase(Locale.ROOT);
+        MetricsSnapshot snapshot = plugin.collector() == null ? null : plugin.collector().snapshot();
+        if (snapshot == null) {
+            return "";
+        }
+        switch (key) {
+            case "":
+            case "status":
+                return dashboardStatus();
+            case "server_name":
+            case "server":
+                return plugin.settings().server().name();
+            case "server_id":
+                return plugin.settings().server().id();
+            case "version":
+                return plugin.getDescription().getVersion();
+            case "players":
+            case "players_online":
+                return Integer.toString(snapshot.players());
+            case "players_max":
+            case "max_players":
+                return Integer.toString(snapshot.maxPlayers());
+            case "tps":
+            case "tps_1m":
+            case "tps_1":
+                return tps(snapshot.tps1());
+            case "tps_5m":
+            case "tps_5":
+                return tps(snapshot.tps5());
+            case "tps_15m":
+            case "tps_15":
+                return tps(snapshot.tps15());
+            case "mspt":
+                return decimal(snapshot.mspt(), 1);
+            case "ram_used":
+                return megabytes(snapshot.ramUsed());
+            case "ram_max":
+                return megabytes(snapshot.ramMax());
+            case "ram_percent":
+                return percent(snapshot.ramUsed(), snapshot.ramMax());
+            case "cpu":
+                return decimal(snapshot.cpu(), 1);
+            case "uptime":
+                return Time.duration(snapshot.uptimeMillis() / 1000L);
+            case "chunks":
+                return Integer.toString(snapshot.chunks());
+            case "entities":
+                return Integer.toString(snapshot.entities());
+            case "worlds":
+                return Integer.toString(snapshot.worldCount());
+            case "disk_used":
+                return megabytes(snapshot.diskUsed());
+            case "disk_max":
+                return megabytes(snapshot.diskTotal());
+            case "disk_percent":
+                return percent(snapshot.diskUsed(), snapshot.diskTotal());
+            case "theme_title":
+                return plugin.settings().theme().title();
+            case "theme_accent":
+            case "theme_accent_color":
+                return plugin.settings().theme().accentColor();
+            case "theme_logo":
+            case "theme_logo_url":
+                return plugin.settings().theme().logoUrl();
+            default:
+                return worldPlaceholder(snapshot, key);
+        }
+    }
+
+    private String worldPlaceholder(MetricsSnapshot snapshot, String key) {
+        if (!key.startsWith("world_")) {
+            return null;
+        }
+        int split = key.lastIndexOf('_');
+        if (split <= "world_".length()) {
+            return null;
+        }
+        String worldName = key.substring("world_".length(), split);
+        WorldSample world = snapshot.world(worldName);
+        if (world == null) {
+            return "0";
+        }
+        return switch (key.substring(split + 1)) {
+            case "players" -> Integer.toString(world.players());
+            case "chunks" -> Integer.toString(world.chunks());
+            case "entities" -> Integer.toString(world.entities());
+            default -> null;
+        };
+    }
+
+    private String dashboardStatus() {
+        return plugin.uploader() == null ? "not configured" : plugin.uploader().status();
+    }
+
+    private static String tps(double value) {
+        return decimal(value, 2);
+    }
+
+    private static String decimal(double value, int digits) {
+        return String.format(Locale.ROOT, "%." + digits + "f", value);
+    }
+
+    private static String megabytes(long bytes) {
+        return Long.toString(Math.round(bytes / 1_048_576.0));
+    }
+
+    private static String percent(long used, long max) {
+        return max <= 0L ? "0" : Long.toString(Math.round(used * 100.0 / max));
+    }
+}

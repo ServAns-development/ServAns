@@ -1,6 +1,7 @@
 package xyz.matumaka.servans.paper;
 
 import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import xyz.matumaka.servans.common.ServAnsLogger;
 import xyz.matumaka.servans.common.config.Settings;
@@ -12,7 +13,9 @@ import xyz.matumaka.servans.common.store.DataStore;
 import xyz.matumaka.servans.paper.cloud.CloudUploader;
 import xyz.matumaka.servans.paper.collect.ActivityCounters;
 import xyz.matumaka.servans.paper.collect.MetricsCollector;
+import xyz.matumaka.servans.paper.command.ServAnsCommand;
 import xyz.matumaka.servans.paper.config.PaperConfig;
+import xyz.matumaka.servans.paper.placeholder.ServAnsPlaceholders;
 import xyz.matumaka.servans.paper.schedule.PaperScheduler;
 import xyz.matumaka.servans.paper.schedule.PlatformScheduler;
 import xyz.matumaka.servans.paper.session.SessionTracker;
@@ -35,8 +38,11 @@ public final class ServAnsPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         logger = new BukkitLogger(getLogger(), false);
+        StartupBanner banner = new StartupBanner(this, logger);
+        banner.printHeader();
         try {
             settings = PaperConfig.load(this, logger);
+            banner.printSettings(settings);
             scheduler = PaperScheduler.create(this);
             database = Database.open(settings.database(), getDataFolder().toPath(), logger);
             Migrations.migrate(database, logger);
@@ -53,16 +59,26 @@ public final class ServAnsPlugin extends JavaPlugin {
             uploader = new CloudUploader(settings.cloud(), getDescription().getVersion(), logger);
             collector = new MetricsCollector(this, store, scheduler, worker, descriptor, counters, uploader, settings.collection(), settings.privacy(), logger, PaperScheduler.isFolia());
             collector.start();
+            registerCommand();
+            registerPlaceholders();
             maintenance = new MaintenanceService(database, settings.retention(), logger);
             scheduleMaintenance(settings.maintenance().intervalSeconds());
-            settingsTask = scheduler.repeatAsync(this::refreshRemoteSettings, 5_000L, 300_000L);
-            logger.info("ServAns enabled for " + descriptor.name() + " (" + descriptor.id() + ") using " + database.dialect().name().toLowerCase());
             if (uploader.configured()) {
-                logger.info("Sending analytics to " + settings.cloud().url() + " and loading settings from the dashboard");
+                banner.printConnecting(settings.cloud());
+                Settings remote = uploader.fetchSettings(settings);
+                if (remote != null) {
+                    applySettings(remote);
+                    banner.printKeyAccepted(settings.cloud().key());
+                    banner.printDashboardOnline();
+                } else {
+                    banner.printDashboardOffline();
+                }
+                settingsTask = scheduler.repeatAsync(this::refreshRemoteSettings, 5_000L, 300_000L);
             } else {
                 logger.warn("No dashboard key configured. Create a server at " + settings.cloud().url() + ", then paste its key into cloud.key in config.yml.");
                 getServer().getPluginManager().disablePlugin(this);
             }
+            banner.printLogo();
         } catch (Throwable error) {
             logger.error("Could not enable ServAns", error);
             getServer().getPluginManager().disablePlugin(this);
@@ -110,6 +126,88 @@ public final class ServAnsPlugin extends JavaPlugin {
 
     public PlatformScheduler scheduler() {
         return scheduler;
+    }
+
+    public MetricsCollector collector() {
+        return collector;
+    }
+
+    public CloudUploader uploader() {
+        return uploader;
+    }
+
+    /**
+     * Reloads {@code config.yml}, applies the local cloud settings immediately and
+     * refreshes dashboard-managed settings in the background.
+     *
+     * @return {@code true} when a dashboard refresh was scheduled
+     */
+    public boolean reloadSettings() {
+        Settings previous = settings;
+        if (previous == null) {
+            return false;
+        }
+        reloadConfig();
+        Settings local = PaperConfig.load(this, logger);
+        if (!local.server().equals(previous.server())) {
+            logger.warn("server.* changes are applied after a restart");
+        }
+        if (!local.database().equals(previous.database())) {
+            logger.warn("database.* changes are applied after a restart");
+        }
+        Settings merged = new Settings(
+            previous.server(),
+            local.cloud(),
+            previous.theme(),
+            previous.database(),
+            previous.retention(),
+            previous.collection(),
+            previous.maintenance(),
+            previous.privacy(),
+            previous.logging()
+        );
+        CloudUploader current = uploader;
+        if (current != null) {
+            current.applySettings(local.cloud());
+        }
+        applySettings(merged);
+        if (current == null || !current.configured()) {
+            return false;
+        }
+        scheduler.runAsync(() -> {
+            CloudUploader active = uploader;
+            if (active == null) {
+                return;
+            }
+            Settings remote = active.fetchSettings(settings);
+            if (remote != null) {
+                applySettings(remote);
+            }
+        });
+        return true;
+    }
+
+    private void registerCommand() {
+        PluginCommand command = getCommand("servans");
+        if (command == null) {
+            logger.warn("Command 'servans' is missing from plugin.yml");
+            return;
+        }
+        ServAnsCommand executor = new ServAnsCommand(this);
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
+    }
+
+    private void registerPlaceholders() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            return;
+        }
+        try {
+            new ServAnsPlaceholders(this).register();
+            logger.debug("Registered PlaceholderAPI expansion 'servans'");
+        } catch (Throwable error) {
+            logger.warn("Could not register PlaceholderAPI expansion: " + error.getMessage());
+        }
     }
 
     private void refreshRemoteSettings() {

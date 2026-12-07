@@ -4,7 +4,7 @@ Self-hosted Minecraft server analytics with a central web dashboard. The dashboa
 machine or VPS; the plugin connects **out** to it with a server key. Nothing is hosted inside the
 Minecraft server and no inbound website port is opened.
 
-Current release: **Milestone 1** (collection core + dashboard push)
+Current release: **1.1-alpha** (commands, placeholders and dashboard push)
 
 ## How it works
 
@@ -35,7 +35,7 @@ a separate background thread with a bounded queue and retry once.
 ./gradlew build
 ```
 
-The distributable jar is written to `paper/build/libs/ServAns-1.0.1.jar`.
+The distributable jar is written to `paper/build/libs/ServAns-1.1-alpha.jar`.
 
 Run only the tests:
 
@@ -45,7 +45,7 @@ Run only the tests:
 
 ## Install
 
-1. Copy `ServAns-1.0.1.jar` into `plugins/`.
+1. Copy `ServAns-1.1-alpha.jar` into `plugins/`.
 2. Start the server once. ServAns generates `plugins/ServAns/config.yml`.
 3. Create a server on the website and paste the key into `cloud.key`.
 4. Restart the server.
@@ -90,6 +90,45 @@ automatically because those settings now live on the dashboard.
 - `cloud.timeout-seconds` is the HTTP timeout, clamped to 1 to 60 seconds.
 - `database.pool-size` applies to SQLite and MySQL. The legacy `database.mysql.pool-size` key is
   migrated automatically.
+
+### Commands
+
+`/servans` requires the `servans.command` permission (operators by default).
+
+- `/servans status` shows the server id and name, dashboard connection, players, TPS, MSPT,
+  memory, CPU, uptime and world totals.
+- `/servans tps` shows the 1m, 5m and 15m TPS.
+- `/servans mspt` shows the average tick time, tick budget usage, headroom and TPS.
+- `/servans stats` shows an overall summary: uptime, players, TPS, MSPT, memory, CPU, disk and worlds.
+- `/servans reload` reloads `config.yml` and refreshes the dashboard settings in the background.
+  `server.*` and `database.*` changes still require a restart; `cloud.*` changes apply immediately.
+
+### Placeholders
+
+When [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) is installed, ServAns
+registers the `servans` expansion. Values come from the most recent sample.
+
+| Placeholder | Value |
+| --- | --- |
+| `%servans_status%` | `online`, `offline`, `connecting` or `not configured` |
+| `%servans_server_name%` | Configured server name |
+| `%servans_server_id%` | Local server id |
+| `%servans_version%` | Installed ServAns version |
+| `%servans_players%` / `%servans_players_max%` | Online and maximum players |
+| `%servans_tps%`, `%servans_tps_1m%`, `%servans_tps_5m%`, `%servans_tps_15m%` | TPS with two decimals |
+| `%servans_mspt%` | Average tick time |
+| `%servans_ram_used%`, `%servans_ram_max%`, `%servans_ram_percent%` | JVM memory in MB and percent used |
+| `%servans_cpu%` | Process CPU load in percent |
+| `%servans_uptime%` | Server uptime, for example `2h 14m` |
+| `%servans_chunks%`, `%servans_entities%`, `%servans_worlds%` | Totals from the latest sample |
+| `%servans_disk_used%`, `%servans_disk_max%`, `%servans_disk_percent%` | World container disk in MB and percent used |
+| `%servans_theme_title%`, `%servans_theme_accent%`, `%servans_theme_logo%` | Dashboard theme values |
+| `%servans_world_<world>_players%` | Players in a specific world |
+| `%servans_world_<world>_chunks%` | Loaded chunks in a specific world |
+| `%servans_world_<world>_entities%` | Entities in a specific world |
+
+World placeholders return `0` until the first sample that includes world statistics. Per-world scans
+are skipped on Folia.
 
 ### Dashboard settings
 
