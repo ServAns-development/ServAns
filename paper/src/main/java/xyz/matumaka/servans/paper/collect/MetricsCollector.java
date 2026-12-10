@@ -51,7 +51,7 @@ public final class MetricsCollector {
         this.privacy = privacy == null ? PrivacySettings.defaults() : privacy;
         this.logger = logger;
         this.folia = folia;
-        this.latest = live();
+        this.latest = live(List.of());
     }
 
     public void start() {
@@ -106,19 +106,19 @@ public final class MetricsCollector {
     }
 
     /**
-     * Returns the most recent sample. Before the first sample has been collected this
-     * falls back to live values so commands and placeholders never report empty data.
+     * Returns live values for commands and placeholders. Chunk, entity and world-list
+     * data is reused from the most recent sample because scanning every world on each
+     * request would be too expensive; per-world player counts are refreshed live.
      */
     public MetricsSnapshot snapshot() {
-        MetricsSnapshot current = latest;
-        return current != null ? current : live();
+        return live(liveWorldPlayers(latest));
     }
 
-    private MetricsSnapshot live() {
+    private MetricsSnapshot live(List<WorldSample> worlds) {
         long[] disk = diskUsage();
         return new MetricsSnapshot(
             Bukkit.getOnlinePlayers().size(),
-            descriptor.maxPlayers(),
+            Bukkit.getMaxPlayers(),
             tps(0),
             tps(1),
             tps(2),
@@ -129,9 +129,22 @@ public final class MetricsCollector {
             SystemMetrics.uptimeMillis(),
             disk[0],
             disk[1],
-            List.of(),
+            worlds,
             System.currentTimeMillis()
         );
+    }
+
+    private static List<WorldSample> liveWorldPlayers(MetricsSnapshot cached) {
+        if (cached == null || cached.worlds().isEmpty()) {
+            return List.of();
+        }
+        List<WorldSample> worlds = new ArrayList<>(cached.worlds().size());
+        for (WorldSample sample : cached.worlds()) {
+            World world = Bukkit.getWorld(sample.world());
+            int players = world == null ? sample.players() : world.getPlayers().size();
+            worlds.add(new WorldSample(sample.world(), sample.chunks(), sample.entities(), players));
+        }
+        return worlds;
     }
 
     private static MetricsSnapshot fromBundle(SampleBundle bundle) {

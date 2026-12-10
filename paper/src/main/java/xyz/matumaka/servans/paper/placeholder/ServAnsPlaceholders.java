@@ -13,8 +13,9 @@ import java.util.Locale;
 /**
  * PlaceholderAPI expansion for ServAns.
  *
- * <p>Values are read from the latest collected sample, so scoreboards, tab lists and
- * holograms stay in sync with the data sent to the dashboard.</p>
+ * <p>Player, TPS, memory, CPU, uptime and disk values are read live so scoreboards,
+ * tab lists and holograms update immediately. World, chunk and entity totals come
+ * from the latest sample because a full world scan is too expensive per request.</p>
  */
 public final class ServAnsPlaceholders extends PlaceholderExpansion {
     private final ServAnsPlugin plugin;

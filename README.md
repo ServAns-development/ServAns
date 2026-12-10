@@ -106,7 +106,9 @@ automatically because those settings now live on the dashboard.
 ### Placeholders
 
 When [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) is installed, ServAns
-registers the `servans` expansion. Values come from the most recent sample.
+registers the `servans` expansion. Player, TPS, memory, CPU, uptime and disk values are read live.
+World, chunk and entity totals come from the most recent sample because a full world scan is too
+expensive to run on every placeholder request.
 
 | Placeholder | Value |
 | --- | --- |
@@ -123,12 +125,12 @@ registers the `servans` expansion. Values come from the most recent sample.
 | `%servans_chunks%`, `%servans_entities%`, `%servans_worlds%` | Totals from the latest sample |
 | `%servans_disk_used%`, `%servans_disk_max%`, `%servans_disk_percent%` | World container disk in MB and percent used |
 | `%servans_theme_title%`, `%servans_theme_accent%`, `%servans_theme_logo%` | Dashboard theme values |
-| `%servans_world_<world>_players%` | Players in a specific world |
-| `%servans_world_<world>_chunks%` | Loaded chunks in a specific world |
-| `%servans_world_<world>_entities%` | Entities in a specific world |
+| `%servans_world_<world>_players%` | Live players in a specific world |
+| `%servans_world_<world>_chunks%` | Loaded chunks from the latest sample |
+| `%servans_world_<world>_entities%` | Entities from the latest sample |
 
-World placeholders return `0` until the first sample that includes world statistics. Per-world scans
-are skipped on Folia.
+World, chunk and entity placeholders return `0` until the first sample that includes world statistics.
+Per-world scans are skipped on Folia.
 
 ### Dashboard settings
 
