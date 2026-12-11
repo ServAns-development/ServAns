@@ -46,7 +46,7 @@ Run only the tests:
 ## Install
 
 1. Copy `ServAns-1.1-alpha.jar` into `plugins/`.
-2. Start the server once. ServAns generates `plugins/ServAns/config.yml`.
+2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `plugins/ServAns/messages.yml`.
 3. Create a server on the website and paste the key into `cloud.key`.
 4. Restart the server.
 
@@ -90,6 +90,17 @@ automatically because those settings now live on the dashboard.
 - `cloud.timeout-seconds` is the HTTP timeout, clamped to 1 to 60 seconds.
 - `database.pool-size` applies to SQLite and MySQL. The legacy `database.mysql.pool-size` key is
   migrated automatically.
+
+### Messages
+
+All command output and the console startup messages live in `messages.yml`. The file is created on
+first start and is never overwritten, so edits survive upgrades. Values use
+[MiniMessage](https://docs.advntr.dev/minimessage/format.html) formatting and `<placeholder>` tokens
+that the plugin fills in, for example `<name>`, `<online>` or `<value>`.
+
+Run `/servans reload` to apply message changes without restarting. If a key is missing, the plugin
+shows `Missing message: <key>` in game instead of failing the command. Console messages are rendered
+as plain text, so colors are ignored there.
 
 ### Commands
 

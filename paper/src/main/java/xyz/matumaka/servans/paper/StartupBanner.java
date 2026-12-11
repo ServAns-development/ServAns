@@ -4,6 +4,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import xyz.matumaka.servans.common.ServAnsLogger;
 import xyz.matumaka.servans.common.config.CloudSettings;
 import xyz.matumaka.servans.common.config.Settings;
+import xyz.matumaka.servans.paper.config.Messages;
 
 import java.io.File;
 import java.net.URI;
@@ -24,39 +25,41 @@ final class StartupBanner {
     private static final int LOGO_WIDTH = BAR_HEIGHTS.length * BAR_WIDTH + (BAR_HEIGHTS.length - 1) * BAR_GAP;
 
     private final ServAnsLogger logger;
+    private final Messages messages;
     private final String version;
     private final String configPath;
 
-    StartupBanner(JavaPlugin plugin, ServAnsLogger logger) {
+    StartupBanner(JavaPlugin plugin, ServAnsLogger logger, Messages messages) {
         this.logger = logger;
+        this.messages = messages;
         this.version = plugin.getDescription().getVersion();
         this.configPath = configPath(plugin);
     }
 
     void printHeader() {
-        logger.info("ServAns version " + version + " starting");
-        logger.info("Loading " + configPath);
+        logger.info(messages.plain("console.starting", "version", version));
+        logger.info(messages.plain("console.loading", "path", configPath));
     }
 
     void printSettings(Settings settings) {
-        logger.info("server.id = " + settings.server().id());
-        logger.info("cloud.enabled = " + settings.cloud().enabled());
+        logger.info(messages.plain("console.server-id", "id", settings.server().id()));
+        logger.info(messages.plain("console.cloud-enabled", "enabled", settings.cloud().enabled()));
     }
 
     void printConnecting(CloudSettings cloud) {
-        logger.info("Connecting to " + host(cloud.url()));
+        logger.info(messages.plain("console.connecting", "host", host(cloud.url())));
     }
 
     void printKeyAccepted(String key) {
-        logger.info("Key accepted: " + maskKey(key));
+        logger.info(messages.plain("console.key-accepted", "key", maskKey(key)));
     }
 
     void printDashboardOnline() {
-        logger.info("Dashboard online.");
+        logger.info(messages.plain("console.dashboard-online"));
     }
 
     void printDashboardOffline() {
-        logger.info("Dashboard offline, retrying in the background.");
+        logger.info(messages.plain("console.dashboard-offline"));
     }
 
     void printLogo() {
@@ -76,9 +79,9 @@ final class StartupBanner {
         logger.info(" ".repeat(indent) + text);
     }
 
-    private static String maskKey(String key) {
+    private String maskKey(String key) {
         if (key == null || key.isBlank()) {
-            return "(not set)";
+            return messages.plain("console.key-not-set");
         }
         int underscore = key.indexOf('_');
         String prefix = underscore >= 0 ? key.substring(0, underscore + 1) : "";

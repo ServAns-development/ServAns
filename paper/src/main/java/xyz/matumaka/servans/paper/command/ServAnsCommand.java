@@ -12,6 +12,7 @@ import xyz.matumaka.servans.common.model.WorldSample;
 import xyz.matumaka.servans.common.util.Time;
 import xyz.matumaka.servans.paper.ServAnsPlugin;
 import xyz.matumaka.servans.paper.collect.MetricsSnapshot;
+import xyz.matumaka.servans.paper.config.Messages;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -22,6 +23,8 @@ import java.util.Locale;
 
 /**
  * Handles {@code /servans status|players|tps|mspt|stats|worlds|memory|disk|uptime|sample|version|reload|help}.
+ *
+ * <p>All output text is loaded from {@code messages.yml}.</p>
  */
 public final class ServAnsCommand implements CommandExecutor, TabCompleter {
     private static final String PERMISSION_RELOAD = "servans.command.reload";
@@ -87,8 +90,7 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
 
     private void run(CommandSender sender, String label, String subcommand, Runnable action) {
         if (!allowed(sender, subcommand)) {
-            sender.sendMessage(Component.text(" You do not have permission to run /" + label + " " + subcommand + ".",
-                NamedTextColor.RED));
+            send(sender, "command.permission-denied", "command", label + " " + subcommand);
             return;
         }
         action.run();
@@ -96,179 +98,221 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
 
     private void status(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
-        sender.sendMessage(header("status"));
-        sender.sendMessage(line("Server", plugin.settings().server().name() + " (" + plugin.settings().server().id() + ")"));
-        sender.sendMessage(line("Dashboard", dashboardStatus(), dashboardColor()));
-        sender.sendMessage(line("Players", snapshot.players() + "/" + snapshot.maxPlayers()));
-        sender.sendMessage(line("TPS", tpsLine(snapshot)));
-        sender.sendMessage(line("MSPT", decimal(snapshot.mspt(), 1)));
-        sender.sendMessage(line("Memory", megabytes(snapshot.ramUsed()) + "/" + megabytes(snapshot.ramMax()) + " MB ("
-            + percent(snapshot.ramUsed(), snapshot.ramMax()) + "%)"));
-        sender.sendMessage(line("CPU", decimal(snapshot.cpu(), 1) + "%"));
-        sender.sendMessage(line("Uptime", Time.duration(snapshot.uptimeMillis() / 1000L)));
-        sender.sendMessage(line("Chunks", Integer.toString(snapshot.chunks())));
-        sender.sendMessage(line("Entities", Integer.toString(snapshot.entities())));
+        send(sender, "command.status.title");
+        send(sender, "command.status.server",
+            "name", plugin.settings().server().name(),
+            "id", plugin.settings().server().id());
+        send(sender, "command.status.dashboard", "status", dashboardStatus());
+        send(sender, "command.status.players",
+            "online", snapshot.players(),
+            "max", snapshot.maxPlayers());
+        send(sender, "command.status.tps", "value", tpsLine(snapshot));
+        send(sender, "command.status.mspt", "value", decimal(snapshot.mspt(), 1));
+        send(sender, "command.status.memory",
+            "value", megabytes(snapshot.ramUsed()) + "/" + megabytes(snapshot.ramMax()) + " MB ("
+                + percent(snapshot.ramUsed(), snapshot.ramMax()) + "%)");
+        send(sender, "command.status.cpu", "value", decimal(snapshot.cpu(), 1) + "%");
+        send(sender, "command.status.uptime", "value", Time.duration(snapshot.uptimeMillis() / 1000L));
+        send(sender, "command.status.chunks", "value", snapshot.chunks());
+        send(sender, "command.status.entities", "value", snapshot.entities());
     }
 
     private void players(CommandSender sender) {
         List<Player> online = List.copyOf(Bukkit.getOnlinePlayers());
-        sender.sendMessage(header("players"));
-        sender.sendMessage(line("Online", online.size() + "/" + Bukkit.getMaxPlayers()));
+        send(sender, "command.players.title");
+        send(sender, "command.players.online",
+            "online", online.size(),
+            "max", Bukkit.getMaxPlayers());
         if (online.isEmpty()) {
-            sender.sendMessage(Component.text(" No players online.", NamedTextColor.GRAY));
+            send(sender, "command.players.empty");
             return;
         }
         online.stream()
             .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
-            .forEach(player -> sender.sendMessage(line(
-                player.getName(),
-                player.getWorld().getName() + " · " + player.getPing() + " ms"
-            )));
+            .forEach(player -> send(sender, "command.players.entry",
+                "name", player.getName(),
+                "world", player.getWorld().getName(),
+                "ping", player.getPing()));
     }
 
     private void tps(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
-        sender.sendMessage(header("tps"));
-        sender.sendMessage(line("1m", tps(snapshot.tps1()), tpsColor(snapshot.tps1())));
-        sender.sendMessage(line("5m", tps(snapshot.tps5()), tpsColor(snapshot.tps5())));
-        sender.sendMessage(line("15m", tps(snapshot.tps15()), tpsColor(snapshot.tps15())));
-        sender.sendMessage(line("MSPT", decimal(snapshot.mspt(), 1)));
+        send(sender, "command.tps.title");
+        send(sender, "command.tps.line", "label", "1m",
+            "value", value(tps(snapshot.tps1()), tpsColor(snapshot.tps1())));
+        send(sender, "command.tps.line", "label", "5m",
+            "value", value(tps(snapshot.tps5()), tpsColor(snapshot.tps5())));
+        send(sender, "command.tps.line", "label", "15m",
+            "value", value(tps(snapshot.tps15()), tpsColor(snapshot.tps15())));
+        send(sender, "command.tps.mspt", "value", decimal(snapshot.mspt(), 1));
     }
 
     private void mspt(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
         double mspt = snapshot.mspt();
-        sender.sendMessage(header("mspt"));
-        sender.sendMessage(line("Average", decimal(mspt, 2) + " ms", msptColor(mspt)));
-        sender.sendMessage(line("Budget", "50.0 ms per tick"));
-        sender.sendMessage(line("Used", percent(mspt, 50.0) + "%", percentColor(mspt, 50.0)));
-        sender.sendMessage(line("Headroom", decimal(Math.max(0.0, 50.0 - mspt), 2) + " ms"));
-        sender.sendMessage(line("TPS", tpsLine(snapshot), tpsColor(snapshot.tps1())));
+        send(sender, "command.mspt.title");
+        send(sender, "command.mspt.average",
+            "value", value(decimal(mspt, 2) + " ms", msptColor(mspt)));
+        send(sender, "command.mspt.budget", "value", "50.0 ms per tick");
+        send(sender, "command.mspt.used",
+            "value", value(percent(mspt, 50.0) + "%", percentColor(mspt, 50.0)));
+        send(sender, "command.mspt.headroom",
+            "value", decimal(Math.max(0.0, 50.0 - mspt), 2) + " ms");
+        send(sender, "command.mspt.tps",
+            "value", value(tpsLine(snapshot), tpsColor(snapshot.tps1())));
     }
 
     private void stats(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
         long ramPercent = percentLong(snapshot.ramUsed(), snapshot.ramMax());
         long diskPercent = percentLong(snapshot.diskUsed(), snapshot.diskTotal());
-        sender.sendMessage(header("stats"));
-        sender.sendMessage(line("Server", plugin.settings().server().name() + " (" + plugin.settings().server().id() + ")"));
-        sender.sendMessage(line("Dashboard", dashboardStatus(), dashboardColor()));
-        sender.sendMessage(line("Uptime", Time.duration(snapshot.uptimeMillis() / 1000L)));
-        sender.sendMessage(line("Players", snapshot.players() + "/" + snapshot.maxPlayers()));
-        sender.sendMessage(line("TPS", tpsLine(snapshot), tpsColor(snapshot.tps1())));
-        sender.sendMessage(line("MSPT", decimal(snapshot.mspt(), 2) + " ms", msptColor(snapshot.mspt())));
-        sender.sendMessage(line("Memory", megabytes(snapshot.ramUsed()) + "/" + megabytes(snapshot.ramMax()) + " MB ("
-            + ramPercent + "%)", percentColor(ramPercent)));
-        sender.sendMessage(line("CPU", decimal(snapshot.cpu(), 1) + "%", percentColor(Math.round(snapshot.cpu()))));
-        sender.sendMessage(line("Disk", megabytes(snapshot.diskUsed()) + "/" + megabytes(snapshot.diskTotal()) + " MB ("
-            + diskPercent + "%)", percentColor(diskPercent)));
-        sender.sendMessage(line("Worlds", snapshot.worldCount() + " (" + snapshot.chunks() + " chunks, "
-            + snapshot.entities() + " entities)"));
+        send(sender, "command.stats.title");
+        send(sender, "command.stats.server",
+            "name", plugin.settings().server().name(),
+            "id", plugin.settings().server().id());
+        send(sender, "command.stats.dashboard", "status", dashboardStatus());
+        send(sender, "command.stats.uptime", "value", Time.duration(snapshot.uptimeMillis() / 1000L));
+        send(sender, "command.stats.players",
+            "online", snapshot.players(),
+            "max", snapshot.maxPlayers());
+        send(sender, "command.stats.tps",
+            "value", value(tpsLine(snapshot), tpsColor(snapshot.tps1())));
+        send(sender, "command.stats.mspt",
+            "value", value(decimal(snapshot.mspt(), 2) + " ms", msptColor(snapshot.mspt())));
+        send(sender, "command.stats.memory",
+            "value", value(megabytes(snapshot.ramUsed()) + "/" + megabytes(snapshot.ramMax()) + " MB ("
+                + ramPercent + "%)", percentColor(ramPercent)));
+        send(sender, "command.stats.cpu",
+            "value", value(decimal(snapshot.cpu(), 1) + "%", percentColor(Math.round(snapshot.cpu()))));
+        send(sender, "command.stats.disk",
+            "value", value(megabytes(snapshot.diskUsed()) + "/" + megabytes(snapshot.diskTotal()) + " MB ("
+                + diskPercent + "%)", percentColor(diskPercent)));
+        send(sender, "command.stats.worlds",
+            "worlds", snapshot.worldCount(),
+            "chunks", snapshot.chunks(),
+            "entities", snapshot.entities());
     }
 
     private void worlds(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
-        sender.sendMessage(header("worlds"));
-        sender.sendMessage(line("Worlds", Integer.toString(snapshot.worldCount())));
+        send(sender, "command.worlds.title");
+        send(sender, "command.worlds.count", "value", snapshot.worldCount());
         if (snapshot.worlds().isEmpty()) {
-            sender.sendMessage(Component.text(" No world statistics yet. Per-world scans are skipped on Folia.",
-                NamedTextColor.GRAY));
+            send(sender, "command.worlds.empty");
             return;
         }
         for (WorldSample world : snapshot.worlds()) {
-            sender.sendMessage(line(
-                world.world(),
-                world.players() + " players, " + world.chunks() + " chunks, " + world.entities() + " entities"
-            ));
+            send(sender, "command.worlds.entry",
+                "world", world.world(),
+                "players", world.players(),
+                "chunks", world.chunks(),
+                "entities", world.entities());
         }
     }
 
     private void memory(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
         long percent = percentLong(snapshot.ramUsed(), snapshot.ramMax());
-        sender.sendMessage(header("memory"));
-        sender.sendMessage(line("Used", megabytes(snapshot.ramUsed()) + " MB", percentColor(percent)));
-        sender.sendMessage(line("Max", megabytes(snapshot.ramMax()) + " MB"));
-        sender.sendMessage(line("Free", megabytes(snapshot.ramMax() - snapshot.ramUsed()) + " MB"));
-        sender.sendMessage(line("Usage", percent + "%", percentColor(percent)));
+        send(sender, "command.memory.title");
+        send(sender, "command.memory.used",
+            "value", value(megabytes(snapshot.ramUsed()) + " MB", percentColor(percent)));
+        send(sender, "command.memory.max", "value", megabytes(snapshot.ramMax()) + " MB");
+        send(sender, "command.memory.free", "value", megabytes(snapshot.ramMax() - snapshot.ramUsed()) + " MB");
+        send(sender, "command.memory.usage",
+            "value", value(percent + "%", percentColor(percent)));
     }
 
     private void disk(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
         long percent = percentLong(snapshot.diskUsed(), snapshot.diskTotal());
-        sender.sendMessage(header("disk"));
-        sender.sendMessage(line("Used", megabytes(snapshot.diskUsed()) + " MB", percentColor(percent)));
-        sender.sendMessage(line("Total", megabytes(snapshot.diskTotal()) + " MB"));
-        sender.sendMessage(line("Free", megabytes(snapshot.diskTotal() - snapshot.diskUsed()) + " MB"));
-        sender.sendMessage(line("Usage", percent + "%", percentColor(percent)));
+        send(sender, "command.disk.title");
+        send(sender, "command.disk.used",
+            "value", value(megabytes(snapshot.diskUsed()) + " MB", percentColor(percent)));
+        send(sender, "command.disk.total", "value", megabytes(snapshot.diskTotal()) + " MB");
+        send(sender, "command.disk.free", "value", megabytes(snapshot.diskTotal() - snapshot.diskUsed()) + " MB");
+        send(sender, "command.disk.usage",
+            "value", value(percent + "%", percentColor(percent)));
     }
 
     private void uptime(CommandSender sender) {
         MetricsSnapshot snapshot = plugin.collector().snapshot();
-        sender.sendMessage(header("uptime"));
         long startedAt = System.currentTimeMillis() - snapshot.uptimeMillis();
-        sender.sendMessage(line("Uptime", Time.duration(snapshot.uptimeMillis() / 1000L)));
-        sender.sendMessage(line("Started", STARTED_AT.format(Instant.ofEpochMilli(startedAt))));
+        send(sender, "command.uptime.title");
+        send(sender, "command.uptime.uptime", "value", Time.duration(snapshot.uptimeMillis() / 1000L));
+        send(sender, "command.uptime.started", "value", STARTED_AT.format(Instant.ofEpochMilli(startedAt)));
     }
 
     private void sample(CommandSender sender) {
         plugin.collector().sampleNow();
-        sender.sendMessage(header("sample"));
-        sender.sendMessage(line("Collected", "new sample stored and queued for the dashboard", NamedTextColor.GREEN));
-        sender.sendMessage(line("Dashboard", dashboardStatus(), dashboardColor()));
+        send(sender, "command.sample.title");
+        send(sender, "command.sample.collected");
+        send(sender, "command.sample.dashboard", "status", dashboardStatus());
     }
 
     private void version(CommandSender sender) {
-        sender.sendMessage(header("version"));
-        sender.sendMessage(line("ServAns", plugin.getDescription().getVersion()));
-        sender.sendMessage(line("Server", plugin.settings().server().name() + " (" + plugin.settings().server().id() + ")"));
-        sender.sendMessage(line("Minecraft", Bukkit.getVersion()));
-        sender.sendMessage(line("Java", System.getProperty("java.version", "unknown")));
+        send(sender, "command.version.title");
+        send(sender, "command.version.servans", "value", plugin.getDescription().getVersion());
+        send(sender, "command.version.server",
+            "name", plugin.settings().server().name(),
+            "id", plugin.settings().server().id());
+        send(sender, "command.version.minecraft", "value", Bukkit.getVersion());
+        send(sender, "command.version.java", "value", System.getProperty("java.version", "unknown"));
     }
 
     private void reload(CommandSender sender) {
         boolean refreshing = plugin.reloadSettings();
-        sender.sendMessage(header("reload"));
-        sender.sendMessage(line("Config", "config.yml reloaded"));
-        sender.sendMessage(line("Dashboard", refreshing ? "refreshing settings in the background" : "not configured"));
-        sender.sendMessage(Component.text(" Restart the server to apply server.* and database.* changes.",
-            NamedTextColor.GRAY));
-        sender.sendMessage(Component.text(" Placeholders: %servans_status%, %servans_tps%, %servans_sample_age%",
-            NamedTextColor.DARK_GRAY));
+        send(sender, "command.reload.title");
+        send(sender, "command.reload.config");
+        send(sender, refreshing ? "command.reload.refreshing" : "command.reload.not-configured");
+        send(sender, "command.reload.restart");
+        send(sender, "command.reload.placeholders");
     }
 
     private void help(CommandSender sender, String label) {
-        sender.sendMessage(header("commands"));
-        command(sender, label, "status", "server and dashboard overview");
-        command(sender, label, "players", "online players, their worlds and ping");
-        command(sender, label, "tps", "TPS for 1m, 5m and 15m");
-        command(sender, label, "mspt", "tick time and tick budget usage");
-        command(sender, label, "stats", "overall server statistics");
-        command(sender, label, "worlds", "per-world players, chunks and entities");
-        command(sender, label, "memory", "JVM memory usage");
-        command(sender, label, "disk", "world container disk usage");
-        command(sender, label, "uptime", "how long the server has been running");
+        send(sender, "command.help.title");
+        command(sender, label, "status");
+        command(sender, label, "players");
+        command(sender, label, "tps");
+        command(sender, label, "mspt");
+        command(sender, label, "stats");
+        command(sender, label, "worlds");
+        command(sender, label, "memory");
+        command(sender, label, "disk");
+        command(sender, label, "uptime");
         if (allowed(sender, "sample")) {
-            command(sender, label, "sample", "collect and upload a sample now");
+            command(sender, label, "sample");
         }
-        command(sender, label, "version", "ServAns, server and runtime versions");
+        command(sender, label, "version");
         if (allowed(sender, "reload")) {
-            command(sender, label, "reload", "reload config.yml and dashboard settings");
+            command(sender, label, "reload");
         }
-        command(sender, label, "help", "show this command list");
+        command(sender, label, "help");
     }
 
-    private static void command(CommandSender sender, String label, String name, String description) {
-        sender.sendMessage(Component.text(" /" + label + " " + name, NamedTextColor.AQUA)
-            .append(Component.text(" - " + description, NamedTextColor.GRAY)));
+    private void command(CommandSender sender, String label, String name) {
+        send(sender, "command.help.line",
+            "command", label + " " + name,
+            "description", messages().get("command.help.description." + name));
     }
 
-    private String dashboardStatus() {
+    private Messages messages() {
+        return plugin.messages();
+    }
+
+    private void send(CommandSender sender, String key, Object... placeholders) {
+        sender.sendMessage(messages().get(key, placeholders));
+    }
+
+    private Component dashboardStatus() {
+        return value(dashboardStatusText(), dashboardColor());
+    }
+
+    private String dashboardStatusText() {
         return plugin.uploader() == null ? "not configured" : plugin.uploader().status();
     }
 
     private NamedTextColor dashboardColor() {
-        String status = dashboardStatus();
+        String status = dashboardStatusText();
         if (status.equals("online")) {
             return NamedTextColor.GREEN;
         }
@@ -278,18 +322,8 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
         return NamedTextColor.RED;
     }
 
-    private static Component header(String subtitle) {
-        return Component.text("ServAns", NamedTextColor.AQUA)
-            .append(Component.text(" " + subtitle, NamedTextColor.DARK_GRAY));
-    }
-
-    private static Component line(String key, String value) {
-        return line(key, value, NamedTextColor.WHITE);
-    }
-
-    private static Component line(String key, String value, NamedTextColor color) {
-        return Component.text(" " + key + ": ", NamedTextColor.DARK_AQUA)
-            .append(Component.text(value, color));
+    private static Component value(String text, NamedTextColor color) {
+        return Component.text(text, color);
     }
 
     private static String tpsLine(MetricsSnapshot snapshot) {

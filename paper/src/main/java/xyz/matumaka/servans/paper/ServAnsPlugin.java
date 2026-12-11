@@ -14,6 +14,7 @@ import xyz.matumaka.servans.paper.cloud.CloudUploader;
 import xyz.matumaka.servans.paper.collect.ActivityCounters;
 import xyz.matumaka.servans.paper.collect.MetricsCollector;
 import xyz.matumaka.servans.paper.command.ServAnsCommand;
+import xyz.matumaka.servans.paper.config.Messages;
 import xyz.matumaka.servans.paper.config.PaperConfig;
 import xyz.matumaka.servans.paper.placeholder.ServAnsPlaceholders;
 import xyz.matumaka.servans.paper.schedule.PaperScheduler;
@@ -23,6 +24,7 @@ import xyz.matumaka.servans.paper.session.SessionTracker;
 public final class ServAnsPlugin extends JavaPlugin {
     private ServAnsLogger logger;
     private volatile Settings settings;
+    private volatile Messages messages;
     private Database database;
     private DataStore store;
     private AsyncWorker worker;
@@ -38,7 +40,8 @@ public final class ServAnsPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         logger = new BukkitLogger(getLogger(), false);
-        StartupBanner banner = new StartupBanner(this, logger);
+        messages = Messages.load(this);
+        StartupBanner banner = new StartupBanner(this, logger, messages);
         banner.printHeader();
         try {
             settings = PaperConfig.load(this, logger);
@@ -75,7 +78,7 @@ public final class ServAnsPlugin extends JavaPlugin {
                 }
                 settingsTask = scheduler.repeatAsync(this::refreshRemoteSettings, 5_000L, 300_000L);
             } else {
-                logger.warn("No dashboard key configured. Create a server at " + settings.cloud().url() + ", then paste its key into cloud.key in config.yml.");
+                logger.warn(messages.plain("console.no-key", "url", settings.cloud().url()));
                 getServer().getPluginManager().disablePlugin(this);
             }
             banner.printLogo();
@@ -120,6 +123,10 @@ public final class ServAnsPlugin extends JavaPlugin {
         return settings;
     }
 
+    public Messages messages() {
+        return messages;
+    }
+
     public DataStore store() {
         return store;
     }
@@ -148,12 +155,13 @@ public final class ServAnsPlugin extends JavaPlugin {
             return false;
         }
         reloadConfig();
+        messages = Messages.load(this);
         Settings local = PaperConfig.load(this, logger);
         if (!local.server().equals(previous.server())) {
-            logger.warn("server.* changes are applied after a restart");
+            logger.warn(messages.plain("console.restart-required", "section", "server.*"));
         }
         if (!local.database().equals(previous.database())) {
-            logger.warn("database.* changes are applied after a restart");
+            logger.warn(messages.plain("console.restart-required", "section", "database.*"));
         }
         Settings merged = new Settings(
             previous.server(),

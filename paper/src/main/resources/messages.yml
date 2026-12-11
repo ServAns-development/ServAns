@@ -1,0 +1,118 @@
+# ServAns messages
+#
+# Formatting uses MiniMessage: https://docs.advntr.dev/minimessage/format.html
+# Placeholders use angle brackets like MiniMessage tags, for example <players>,
+# and are filled in by the plugin.
+# Live values such as TPS, memory, disk and the dashboard status keep the colors
+# chosen by the plugin; everything else can be restyled here.
+
+command:
+  permission-denied: "<red> You do not have permission to run /<command>.</red>"
+  status:
+    title: "<aqua>ServAns</aqua> <dark_gray>status</dark_gray>"
+    server: " <dark_aqua>Server: </dark_aqua><white><name></white> <gray>(<id>)</gray>"
+    dashboard: " <dark_aqua>Dashboard: </dark_aqua><status>"
+    players: " <dark_aqua>Players: </dark_aqua><white><online></white><gray>/</gray><white><max></white>"
+    tps: " <dark_aqua>TPS: </dark_aqua><white><value></white>"
+    mspt: " <dark_aqua>MSPT: </dark_aqua><white><value></white>"
+    memory: " <dark_aqua>Memory: </dark_aqua><white><value></white>"
+    cpu: " <dark_aqua>CPU: </dark_aqua><white><value></white>"
+    uptime: " <dark_aqua>Uptime: </dark_aqua><white><value></white>"
+    chunks: " <dark_aqua>Chunks: </dark_aqua><white><value></white>"
+    entities: " <dark_aqua>Entities: </dark_aqua><white><value></white>"
+  players:
+    title: "<aqua>ServAns</aqua> <dark_gray>players</dark_gray>"
+    online: " <dark_aqua>Online: </dark_aqua><white><online></white><gray>/</gray><white><max></white>"
+    empty: " <gray>No players online.</gray>"
+    entry: " <dark_aqua><name>: </dark_aqua><white><world></white> <gray>· <ping> ms</gray>"
+  tps:
+    title: "<aqua>ServAns</aqua> <dark_gray>tps</dark_gray>"
+    line: " <dark_aqua><label>: </dark_aqua><value>"
+    mspt: " <dark_aqua>MSPT: </dark_aqua><white><value></white>"
+  mspt:
+    title: "<aqua>ServAns</aqua> <dark_gray>mspt</dark_gray>"
+    average: " <dark_aqua>Average: </dark_aqua><value>"
+    budget: " <dark_aqua>Budget: </dark_aqua><white><value></white>"
+    used: " <dark_aqua>Used: </dark_aqua><value>"
+    headroom: " <dark_aqua>Headroom: </dark_aqua><white><value></white>"
+    tps: " <dark_aqua>TPS: </dark_aqua><value>"
+  stats:
+    title: "<aqua>ServAns</aqua> <dark_gray>stats</dark_gray>"
+    server: " <dark_aqua>Server: </dark_aqua><white><name></white> <gray>(<id>)</gray>"
+    dashboard: " <dark_aqua>Dashboard: </dark_aqua><status>"
+    uptime: " <dark_aqua>Uptime: </dark_aqua><white><value></white>"
+    players: " <dark_aqua>Players: </dark_aqua><white><online></white><gray>/</gray><white><max></white>"
+    tps: " <dark_aqua>TPS: </dark_aqua><value>"
+    mspt: " <dark_aqua>MSPT: </dark_aqua><value>"
+    memory: " <dark_aqua>Memory: </dark_aqua><value>"
+    cpu: " <dark_aqua>CPU: </dark_aqua><value>"
+    disk: " <dark_aqua>Disk: </dark_aqua><value>"
+    worlds: " <dark_aqua>Worlds: </dark_aqua><white><worlds></white> <gray>(<chunks> chunks, <entities> entities)</gray>"
+  worlds:
+    title: "<aqua>ServAns</aqua> <dark_gray>worlds</dark_gray>"
+    count: " <dark_aqua>Worlds: </dark_aqua><white><value></white>"
+    empty: " <gray>No world statistics yet. Per-world scans are skipped on Folia.</gray>"
+    entry: " <dark_aqua><world>: </dark_aqua><white><players> players, <chunks> chunks, <entities> entities</white>"
+  memory:
+    title: "<aqua>ServAns</aqua> <dark_gray>memory</dark_gray>"
+    used: " <dark_aqua>Used: </dark_aqua><value>"
+    max: " <dark_aqua>Max: </dark_aqua><white><value></white>"
+    free: " <dark_aqua>Free: </dark_aqua><white><value></white>"
+    usage: " <dark_aqua>Usage: </dark_aqua><value>"
+  disk:
+    title: "<aqua>ServAns</aqua> <dark_gray>disk</dark_gray>"
+    used: " <dark_aqua>Used: </dark_aqua><value>"
+    total: " <dark_aqua>Total: </dark_aqua><white><value></white>"
+    free: " <dark_aqua>Free: </dark_aqua><white><value></white>"
+    usage: " <dark_aqua>Usage: </dark_aqua><value>"
+  uptime:
+    title: "<aqua>ServAns</aqua> <dark_gray>uptime</dark_gray>"
+    uptime: " <dark_aqua>Uptime: </dark_aqua><white><value></white>"
+    started: " <dark_aqua>Started: </dark_aqua><white><value></white>"
+  sample:
+    title: "<aqua>ServAns</aqua> <dark_gray>sample</dark_gray>"
+    collected: " <dark_aqua>Collected: </dark_aqua><green>new sample stored and queued for the dashboard</green>"
+    dashboard: " <dark_aqua>Dashboard: </dark_aqua><status>"
+  version:
+    title: "<aqua>ServAns</aqua> <dark_gray>version</dark_gray>"
+    servans: " <dark_aqua>ServAns: </dark_aqua><white><value></white>"
+    server: " <dark_aqua>Server: </dark_aqua><white><name></white> <gray>(<id>)</gray>"
+    minecraft: " <dark_aqua>Minecraft: </dark_aqua><white><value></white>"
+    java: " <dark_aqua>Java: </dark_aqua><white><value></white>"
+  reload:
+    title: "<aqua>ServAns</aqua> <dark_gray>reload</dark_gray>"
+    config: " <dark_aqua>Config: </dark_aqua><white>config.yml and messages.yml reloaded</white>"
+    refreshing: " <dark_aqua>Dashboard: </dark_aqua><yellow>refreshing settings in the background</yellow>"
+    not-configured: " <dark_aqua>Dashboard: </dark_aqua><red>not configured</red>"
+    restart: " <gray>Restart the server to apply server.* and database.* changes.</gray>"
+    placeholders: " <dark_gray>Placeholders: %servans_status%, %servans_tps%, %servans_sample_age%</dark_gray>"
+  help:
+    title: "<aqua>ServAns</aqua> <dark_gray>commands</dark_gray>"
+    line: " <aqua>/<command></aqua> <gray>- </gray><description>"
+    description:
+      status: "<gray>server and dashboard overview</gray>"
+      players: "<gray>online players, their worlds and ping</gray>"
+      tps: "<gray>TPS for 1m, 5m and 15m</gray>"
+      mspt: "<gray>tick time and tick budget usage</gray>"
+      stats: "<gray>overall server statistics</gray>"
+      worlds: "<gray>per-world players, chunks and entities</gray>"
+      memory: "<gray>JVM memory usage</gray>"
+      disk: "<gray>world container disk usage</gray>"
+      uptime: "<gray>how long the server has been running</gray>"
+      sample: "<gray>collect and upload a sample now</gray>"
+      version: "<gray>ServAns, server and runtime versions</gray>"
+      reload: "<gray>reload config.yml and dashboard settings</gray>"
+      help: "<gray>show this command list</gray>"
+
+console:
+  starting: "ServAns version <version> starting"
+  loading: "Loading <path>"
+  server-id: "server.id = <id>"
+  cloud-enabled: "cloud.enabled = <enabled>"
+  connecting: "Connecting to <host>"
+  key-accepted: "Key accepted: <key>"
+  key-not-set: "(not set)"
+  dashboard-online: "Dashboard online."
+  dashboard-offline: "Dashboard offline, retrying in the background."
+  no-key: "No dashboard key configured. Create a server at <url>, then paste its key into cloud.key in config.yml."
+  restart-required: "<section> changes are applied after a restart"
