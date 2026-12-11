@@ -38,6 +38,7 @@ public final class MetricsCollector {
     private volatile long pluginsScannedAt;
     private volatile PlatformScheduler.Cancellable task;
     private volatile MetricsSnapshot latest;
+    private volatile long lastSampleAt;
 
     public MetricsCollector(Plugin plugin, DataStore store, PlatformScheduler scheduler, AsyncWorker worker, ServerDescriptor descriptor, ActivityCounters counters, CloudUploader uploader, CollectionSettings settings, PrivacySettings privacy, ServAnsLogger logger, boolean folia) {
         this.plugin = plugin;
@@ -112,6 +113,16 @@ public final class MetricsCollector {
      */
     public MetricsSnapshot snapshot() {
         return live(liveWorldPlayers(latest));
+    }
+
+    /** Epoch millis of the most recent completed sample, or {@code 0} before the first sample. */
+    public long lastSampleAt() {
+        return lastSampleAt;
+    }
+
+    /** Configured number of seconds between samples. */
+    public int intervalSeconds() {
+        return settings.intervalSeconds();
     }
 
     private MetricsSnapshot live(List<WorldSample> worlds) {
@@ -223,6 +234,7 @@ public final class MetricsCollector {
                 diskTotal
             );
             latest = fromBundle(bundle);
+            lastSampleAt = now;
             worker.execute(() -> store.recordSample(bundle));
             uploader.upload(bundle);
         } catch (Throwable error) {

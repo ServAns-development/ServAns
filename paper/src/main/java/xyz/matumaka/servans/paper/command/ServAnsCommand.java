@@ -114,7 +114,7 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(line("Dashboard", refreshing ? "refreshing settings in the background" : "not configured"));
         sender.sendMessage(Component.text(" Restart the server to apply server.* and database.* changes.",
             NamedTextColor.GRAY));
-        sender.sendMessage(Component.text(" Placeholders: %servans_status%, %servans_tps%, %servans_players%",
+        sender.sendMessage(Component.text(" Placeholders: %servans_status%, %servans_tps%, %servans_sample_age%",
             NamedTextColor.DARK_GRAY));
     }
 

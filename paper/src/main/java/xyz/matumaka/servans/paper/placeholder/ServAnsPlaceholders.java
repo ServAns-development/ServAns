@@ -8,6 +8,9 @@ import xyz.matumaka.servans.common.util.Time;
 import xyz.matumaka.servans.paper.ServAnsPlugin;
 import xyz.matumaka.servans.paper.collect.MetricsSnapshot;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
@@ -18,6 +21,10 @@ import java.util.Locale;
  * from the latest sample because a full world scan is too expensive per request.</p>
  */
 public final class ServAnsPlaceholders extends PlaceholderExpansion {
+    private static final DateTimeFormatter SAMPLE_TIME =
+        DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
+    private static final String NO_SAMPLE = "never";
+
     private final ServAnsPlugin plugin;
 
     public ServAnsPlaceholders(ServAnsPlugin plugin) {
@@ -110,6 +117,15 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
             case "theme_logo":
             case "theme_logo_url":
                 return plugin.settings().theme().logoUrl();
+            case "sample_last":
+            case "sample_time":
+                return sampleLast();
+            case "sample_age":
+                return sampleAge();
+            case "sample_timestamp":
+                return Long.toString(plugin.collector().lastSampleAt());
+            case "sample_interval":
+                return Integer.toString(plugin.collector().intervalSeconds());
             default:
                 return worldPlaceholder(snapshot, key);
         }
@@ -134,6 +150,20 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
             case "entities" -> Integer.toString(world.entities());
             default -> null;
         };
+    }
+
+    private String sampleLast() {
+        long lastSampleAt = plugin.collector().lastSampleAt();
+        return lastSampleAt <= 0L ? NO_SAMPLE : SAMPLE_TIME.format(Instant.ofEpochMilli(lastSampleAt));
+    }
+
+    private String sampleAge() {
+        long lastSampleAt = plugin.collector().lastSampleAt();
+        if (lastSampleAt <= 0L) {
+            return NO_SAMPLE;
+        }
+        long seconds = Math.max(0L, (System.currentTimeMillis() - lastSampleAt) / 1000L);
+        return Time.duration(seconds);
     }
 
     private String dashboardStatus() {

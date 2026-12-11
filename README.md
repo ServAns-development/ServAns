@@ -124,12 +124,17 @@ expensive to run on every placeholder request.
 | `%servans_uptime%` | Server uptime, for example `2h 14m` |
 | `%servans_chunks%`, `%servans_entities%`, `%servans_worlds%` | Totals from the latest sample |
 | `%servans_disk_used%`, `%servans_disk_max%`, `%servans_disk_percent%` | World container disk in MB and percent used |
+| `%servans_sample_last%` | Time of the most recent sample, for example `14:32:05` |
+| `%servans_sample_age%` | Time since the most recent sample, for example `45s` or `2m 10s` |
+| `%servans_sample_timestamp%` | Epoch milliseconds of the most recent sample |
+| `%servans_sample_interval%` | Configured number of seconds between samples |
 | `%servans_theme_title%`, `%servans_theme_accent%`, `%servans_theme_logo%` | Dashboard theme values |
 | `%servans_world_<world>_players%` | Live players in a specific world |
 | `%servans_world_<world>_chunks%` | Loaded chunks from the latest sample |
 | `%servans_world_<world>_entities%` | Entities from the latest sample |
 
 World, chunk and entity placeholders return `0` until the first sample that includes world statistics.
+Sample placeholders return `never` until the first sample has completed.
 Per-world scans are skipped on Folia.
 
 ### Dashboard settings
