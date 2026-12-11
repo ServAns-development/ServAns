@@ -97,11 +97,19 @@ automatically because those settings now live on the dashboard.
 
 - `/servans status` shows the server id and name, dashboard connection, players, TPS, MSPT,
   memory, CPU, uptime and world totals.
+- `/servans players` lists online players with their world and ping.
 - `/servans tps` shows the 1m, 5m and 15m TPS.
 - `/servans mspt` shows the average tick time, tick budget usage, headroom and TPS.
 - `/servans stats` shows an overall summary: uptime, players, TPS, MSPT, memory, CPU, disk and worlds.
+- `/servans worlds` shows players, chunks and entities per world.
+- `/servans memory` shows JVM memory used, max, free and percent (alias: `/servans ram`).
+- `/servans disk` shows world container disk used, total, free and percent.
+- `/servans uptime` shows how long the server has been running.
+- `/servans sample` collects and uploads a sample immediately.
+- `/servans version` shows the ServAns, server and runtime versions.
 - `/servans reload` reloads `config.yml` and refreshes the dashboard settings in the background.
   `server.*` and `database.*` changes still require a restart; `cloud.*` changes apply immediately.
+- `/servans help` lists all subcommands.
 
 ### Placeholders
 

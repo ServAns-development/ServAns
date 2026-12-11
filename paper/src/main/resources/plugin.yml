@@ -13,10 +13,10 @@ softdepend:
 commands:
   servans:
     description: Show ServAns server statistics or reload the plugin config
-    usage: /servans <status|tps|mspt|stats|reload>
+    usage: /servans <status|players|tps|mspt|stats|worlds|memory|disk|uptime|sample|version|reload|help>
     permission: servans.command
     permission-message: You do not have permission to use ServAns commands.
 permissions:
   servans.command:
-    description: Allows using /servans status, /servans tps and /servans reload
+    description: Allows using /servans commands
     default: op
