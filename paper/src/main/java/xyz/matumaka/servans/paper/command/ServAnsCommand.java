@@ -24,6 +24,8 @@ import java.util.Locale;
  * Handles {@code /servans status|players|tps|mspt|stats|worlds|memory|disk|uptime|sample|version|reload|help}.
  */
 public final class ServAnsCommand implements CommandExecutor, TabCompleter {
+    private static final String PERMISSION_RELOAD = "servans.command.reload";
+    private static final String PERMISSION_SAMPLE = "servans.command.sample";
     private static final DateTimeFormatter STARTED_AT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
     private static final List<String> SUBCOMMANDS = List.of(
@@ -53,9 +55,9 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
             case "memory", "ram" -> memory(sender);
             case "disk" -> disk(sender);
             case "uptime" -> uptime(sender);
-            case "sample" -> sample(sender);
+            case "sample" -> run(sender, label, "sample", () -> sample(sender));
             case "version" -> version(sender);
-            case "reload" -> reload(sender);
+            case "reload" -> run(sender, label, "reload", () -> reload(sender));
             case "help" -> help(sender, label);
             default -> help(sender, label);
         }
@@ -68,7 +70,28 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
             return List.of();
         }
         String prefix = args[0].toLowerCase(Locale.ROOT);
-        return SUBCOMMANDS.stream().filter(value -> value.startsWith(prefix)).toList();
+        return SUBCOMMANDS.stream()
+            .filter(value -> allowed(sender, value))
+            .filter(value -> value.startsWith(prefix))
+            .toList();
+    }
+
+    /** Subcommands that change state require their own permission in addition to {@code servans.command}. */
+    private static boolean allowed(CommandSender sender, String subcommand) {
+        return switch (subcommand) {
+            case "reload" -> sender.hasPermission(PERMISSION_RELOAD);
+            case "sample" -> sender.hasPermission(PERMISSION_SAMPLE);
+            default -> true;
+        };
+    }
+
+    private void run(CommandSender sender, String label, String subcommand, Runnable action) {
+        if (!allowed(sender, subcommand)) {
+            sender.sendMessage(Component.text(" You do not have permission to run /" + label + " " + subcommand + ".",
+                NamedTextColor.RED));
+            return;
+        }
+        action.run();
     }
 
     private void status(CommandSender sender) {
@@ -225,9 +248,13 @@ public final class ServAnsCommand implements CommandExecutor, TabCompleter {
         command(sender, label, "memory", "JVM memory usage");
         command(sender, label, "disk", "world container disk usage");
         command(sender, label, "uptime", "how long the server has been running");
-        command(sender, label, "sample", "collect and upload a sample now");
+        if (allowed(sender, "sample")) {
+            command(sender, label, "sample", "collect and upload a sample now");
+        }
         command(sender, label, "version", "ServAns, server and runtime versions");
-        command(sender, label, "reload", "reload config.yml and dashboard settings");
+        if (allowed(sender, "reload")) {
+            command(sender, label, "reload", "reload config.yml and dashboard settings");
+        }
         command(sender, label, "help", "show this command list");
     }
 

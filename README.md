@@ -93,7 +93,10 @@ automatically because those settings now live on the dashboard.
 
 ### Commands
 
-`/servans` requires the `servans.command` permission (operators by default).
+`/servans` requires the `servans.command` permission (operators by default). The state-changing
+subcommands need an extra permission: `/servans reload` requires `servans.command.reload` and
+`/servans sample` requires `servans.command.sample`. This lets staff view statistics without being
+able to reload the config or trigger samples.
 
 - `/servans status` shows the server id and name, dashboard connection, players, TPS, MSPT,
   memory, CPU, uptime and world totals.

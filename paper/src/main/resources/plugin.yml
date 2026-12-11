@@ -18,5 +18,11 @@ commands:
     permission-message: You do not have permission to use ServAns commands.
 permissions:
   servans.command:
-    description: Allows using /servans commands
+    description: Allows viewing ServAns statistics with /servans
+    default: op
+  servans.command.reload:
+    description: Allows using /servans reload
+    default: op
+  servans.command.sample:
+    description: Allows using /servans sample
     default: op
