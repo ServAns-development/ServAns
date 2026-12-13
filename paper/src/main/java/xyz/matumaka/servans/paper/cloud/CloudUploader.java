@@ -250,6 +250,8 @@ public final class CloudUploader implements AutoCloseable {
             entry.put("chunks", world.chunks());
             entry.put("entities", world.entities());
             entry.put("players", world.players());
+            entry.put("mspt", world.mspt());
+            entry.put("time", world.time());
             worlds.add(entry);
         }
         root.put("worlds", worlds);

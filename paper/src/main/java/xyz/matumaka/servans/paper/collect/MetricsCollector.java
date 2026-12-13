@@ -153,7 +153,8 @@ public final class MetricsCollector {
         for (WorldSample sample : cached.worlds()) {
             World world = Bukkit.getWorld(sample.world());
             int players = world == null ? sample.players() : world.getPlayers().size();
-            worlds.add(new WorldSample(sample.world(), sample.chunks(), sample.entities(), players));
+            worlds.add(new WorldSample(
+                sample.world(), sample.chunks(), sample.entities(), players, sample.mspt(), sample.time()));
         }
         return worlds;
     }
@@ -254,11 +255,63 @@ public final class MetricsCollector {
         }
     }
 
-    private List<WorldSample> scanWorlds() {        List<WorldSample> worlds = new ArrayList<>();
+    private List<WorldSample> scanWorlds() {
+        List<WorldSample> worlds = new ArrayList<>();
         for (World world : Bukkit.getWorlds()) {
-            worlds.add(new WorldSample(world.getName(), world.getLoadedChunks().length, world.getEntities().size(), world.getPlayers().size()));
+            worlds.add(new WorldSample(
+                world.getName(),
+                world.getChunkCount(),
+                world.getEntityCount(),
+                world.getPlayers().size(),
+                tickMs(world),
+                world.getTime()
+            ));
         }
         return worlds;
+    }
+
+    /**
+     * Best-effort per-world tick time.
+     *
+     * <p>The Bukkit {@code World} API does not expose per-world tick durations as of
+     * Paper 1.21.8, so this probes for an implementation method and leaves the value
+     * at zero when none is available. The dashboard treats zero as "not reported"
+     * and still correlates lag with entity, chunk and player changes.</p>
+     */
+    private static double tickMs(World world) {
+        try {
+            java.lang.reflect.Method method = world.getClass().getMethod("getAverageTickTime");
+            Object value = method.invoke(world);
+            if (value instanceof Number number) {
+                double result = number.doubleValue();
+                if (Double.isFinite(result) && result >= 0.0) {
+                    return result;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // Older or vanilla implementations do not expose this method.
+        }
+        try {
+            java.lang.reflect.Method method = world.getClass().getMethod("getTickTimes");
+            Object value = method.invoke(world);
+            if (value instanceof long[] nanos && nanos.length > 0) {
+                long total = 0L;
+                for (long sample : nanos) {
+                    total += Math.max(0L, sample);
+                }
+                return total / (double) nanos.length / 1_000_000.0;
+            }
+            if (value instanceof double[] samples && samples.length > 0) {
+                double total = 0.0;
+                for (double sample : samples) {
+                    total += Math.max(0.0, sample);
+                }
+                return total / samples.length;
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            // No per-world tick times available on this server.
+        }
+        return 0.0;
     }
 
     private double tps(int index) {

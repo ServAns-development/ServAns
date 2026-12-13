@@ -72,7 +72,7 @@ class StorageTest {
         SampleBundle bundle = new SampleBundle(
             now, server, 2, 19.95, 19.8, 19.6, 8.4,
             900L * 1024 * 1024, 4096L * 1024 * 1024, 17.25, 90_000L,
-            List.of(new WorldSample("world", 120, 450, 2)),
+            List.of(new WorldSample("world", 120, 450, 2, 12.5, 6_000L)),
             List.of(new PluginEntry("EssentialsX", "2.21.0", "1.21", "https://essentialsx.net", "EssentialsX Team", "Essential commands for Bukkit servers")),
             List.of(new OnlinePlayer(uuid.toString(), "Alex", "world", 37)),
             3, 1
@@ -85,6 +85,8 @@ class StorageTest {
         assertEquals(120, scalar("SELECT chunks FROM samples"));
         assertEquals(450, scalar("SELECT entities FROM samples"));
         assertEquals(3, scalar("SELECT joins FROM samples"));
+        assertEquals(12.5, ((Number) column("SELECT mspt FROM world_samples")).doubleValue(), 0.001);
+        assertEquals(6_000, scalar("SELECT time FROM world_samples"));
 
         SampleBundle next = new SampleBundle(
             now + Time.MINUTE, server, 2, 20.0, 20.0, 20.0, 4.2,

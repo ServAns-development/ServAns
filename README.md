@@ -194,7 +194,7 @@ The payload includes:
 - timestamp, online players, joins and leaves
 - TPS 1m/5m/15m, MSPT, memory used/max, CPU, disk used/total and uptime
 - server name, software, Minecraft version and max players
-- per-world chunks, entities and players
+- per-world chunks, entities, players, tick time (when the server exposes it) and in-game time
 - plugin list when the scan runs
 - online player names, worlds and ping
 

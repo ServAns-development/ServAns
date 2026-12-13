@@ -48,7 +48,15 @@ public final class Migrations {
         migrations.add(version1(dialect));
         migrations.add(version2(dialect));
         migrations.add(version3(dialect));
+        migrations.add(version4(dialect));
         return migrations;
+    }
+
+    private static List<String> version4(Dialect dialect) {
+        List<String> sql = new ArrayList<>();
+        sql.add("ALTER TABLE world_samples ADD COLUMN mspt DOUBLE NOT NULL DEFAULT 0");
+        sql.add("ALTER TABLE world_samples ADD COLUMN time BIGINT NOT NULL DEFAULT 0");
+        return sql;
     }
 
     private static List<String> version3(Dialect dialect) {

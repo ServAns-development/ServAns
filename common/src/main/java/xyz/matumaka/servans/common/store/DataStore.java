@@ -189,7 +189,7 @@ public final class DataStore {
             return;
         }
         try (PreparedStatement insert = connection.prepareStatement(
-            "INSERT INTO world_samples (server_id, ts, world, chunks, entities, players) VALUES (?, ?, ?, ?, ?, ?)")) {
+            "INSERT INTO world_samples (server_id, ts, world, chunks, entities, players, mspt, time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
             for (WorldSample world : bundle.worlds()) {
                 insert.setString(1, bundle.server().id());
                 insert.setLong(2, bundle.ts());
@@ -197,6 +197,8 @@ public final class DataStore {
                 insert.setInt(4, world.chunks());
                 insert.setInt(5, world.entities());
                 insert.setInt(6, world.players());
+                insert.setDouble(7, world.mspt());
+                insert.setLong(8, world.time());
                 insert.addBatch();
             }
             insert.executeBatch();
