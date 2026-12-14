@@ -65,24 +65,11 @@ public final class MaintenanceService {
         for (int i = 0; i < CHUNKS_PER_RUN && start < end; i++) {
             long from = start;
             long to = Math.min(end, from + CHUNK);
-            int rows = database.read(connection -> count(connection, "samples", from, to)) > 0
-                ? aggregateMinutes(from, to)
-                : 0;
+            int rows = aggregateMinutes(from, to);
             database.write(connection -> setWatermark(connection, MINUTE_WATERMARK, to));
             start = to;
             if (rows > 0) {
                 logger.debug("Rolled up " + rows + " minute buckets");
-            }
-        }
-    }
-
-    private int count(Connection connection, String table, long from, long to) throws java.sql.SQLException {
-        try (PreparedStatement statement = connection.prepareStatement("SELECT COUNT(*) FROM " + table + " WHERE ts >= ? AND ts < ?")) {
-            statement.setLong(1, from);
-            statement.setLong(2, to);
-            try (ResultSet result = statement.executeQuery()) {
-                result.next();
-                return result.getInt(1);
             }
         }
     }

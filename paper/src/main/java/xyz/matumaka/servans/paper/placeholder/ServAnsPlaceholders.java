@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import xyz.matumaka.servans.common.model.WorldSample;
 import xyz.matumaka.servans.common.util.Time;
 import xyz.matumaka.servans.paper.ServAnsPlugin;
+import xyz.matumaka.servans.paper.collect.MetricsCollector;
 import xyz.matumaka.servans.paper.collect.MetricsSnapshot;
 
 import java.time.Instant;
@@ -16,9 +17,11 @@ import java.util.Locale;
 /**
  * PlaceholderAPI expansion for ServAns.
  *
- * <p>Player, TPS, memory, CPU, uptime and disk values are read live so scoreboards,
- * tab lists and holograms update immediately. World, chunk and entity totals come
- * from the latest sample because a full world scan is too expensive per request.</p>
+ * <p>Player, TPS, memory, CPU, uptime and disk values are refreshed from live
+ * server state at most twice a second, so scoreboards, tab lists and holograms
+ * stay current without doing expensive disk and runtime probes on every request.
+ * World, chunk and entity totals come from the latest sample because a full world
+ * scan is too expensive per request.</p>
  */
 public final class ServAnsPlaceholders extends PlaceholderExpansion {
     private static final DateTimeFormatter SAMPLE_TIME =
@@ -53,11 +56,11 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
 
     @Override
     public String onRequest(OfflinePlayer player, String params) {
-        String key = params == null ? "" : params.toLowerCase(Locale.ROOT);
-        MetricsSnapshot snapshot = plugin.collector() == null ? null : plugin.collector().snapshot();
-        if (snapshot == null) {
+        MetricsCollector collector = plugin.collector();
+        if (collector == null) {
             return "";
         }
+        String key = params == null ? "" : lower(params);
         switch (key) {
             case "":
             case "status":
@@ -71,44 +74,46 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
                 return plugin.getDescription().getVersion();
             case "players":
             case "players_online":
-                return Integer.toString(snapshot.players());
+                return Integer.toString(collector.snapshot().players());
             case "players_max":
             case "max_players":
-                return Integer.toString(snapshot.maxPlayers());
+                return Integer.toString(collector.snapshot().maxPlayers());
             case "tps":
             case "tps_1m":
             case "tps_1":
-                return tps(snapshot.tps1());
+                return tps(collector.snapshot().tps1());
             case "tps_5m":
             case "tps_5":
-                return tps(snapshot.tps5());
+                return tps(collector.snapshot().tps5());
             case "tps_15m":
             case "tps_15":
-                return tps(snapshot.tps15());
+                return tps(collector.snapshot().tps15());
             case "mspt":
-                return decimal(snapshot.mspt(), 1);
+                return decimal(collector.snapshot().mspt(), 1);
             case "ram_used":
-                return megabytes(snapshot.ramUsed());
+                return megabytes(collector.snapshot().ramUsed());
             case "ram_max":
-                return megabytes(snapshot.ramMax());
+                return megabytes(collector.snapshot().ramMax());
             case "ram_percent":
-                return percent(snapshot.ramUsed(), snapshot.ramMax());
+                MetricsSnapshot ram = collector.snapshot();
+                return percent(ram.ramUsed(), ram.ramMax());
             case "cpu":
-                return decimal(snapshot.cpu(), 1);
+                return decimal(collector.snapshot().cpu(), 1);
             case "uptime":
-                return Time.duration(snapshot.uptimeMillis() / 1000L);
+                return Time.duration(collector.snapshot().uptimeMillis() / 1000L);
             case "chunks":
-                return Integer.toString(snapshot.chunks());
+                return Integer.toString(collector.snapshot().chunks());
             case "entities":
-                return Integer.toString(snapshot.entities());
+                return Integer.toString(collector.snapshot().entities());
             case "worlds":
-                return Integer.toString(snapshot.worldCount());
+                return Integer.toString(collector.snapshot().worldCount());
             case "disk_used":
-                return megabytes(snapshot.diskUsed());
+                return megabytes(collector.snapshot().diskUsed());
             case "disk_max":
-                return megabytes(snapshot.diskTotal());
+                return megabytes(collector.snapshot().diskTotal());
             case "disk_percent":
-                return percent(snapshot.diskUsed(), snapshot.diskTotal());
+                MetricsSnapshot disk = collector.snapshot();
+                return percent(disk.diskUsed(), disk.diskTotal());
             case "theme_title":
                 return plugin.settings().theme().title();
             case "theme_accent":
@@ -119,19 +124,19 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
                 return plugin.settings().theme().logoUrl();
             case "sample_last":
             case "sample_time":
-                return sampleLast();
+                return sampleLast(collector);
             case "sample_age":
-                return sampleAge();
+                return sampleAge(collector);
             case "sample_timestamp":
-                return Long.toString(plugin.collector().lastSampleAt());
+                return Long.toString(collector.lastSampleAt());
             case "sample_interval":
-                return Integer.toString(plugin.collector().intervalSeconds());
+                return Integer.toString(collector.intervalSeconds());
             default:
-                return worldPlaceholder(snapshot, key);
+                return worldPlaceholder(collector, key);
         }
     }
 
-    private String worldPlaceholder(MetricsSnapshot snapshot, String key) {
+    private String worldPlaceholder(MetricsCollector collector, String key) {
         if (!key.startsWith("world_")) {
             return null;
         }
@@ -140,25 +145,28 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
             return null;
         }
         String worldName = key.substring("world_".length(), split);
-        WorldSample world = snapshot.world(worldName);
+        String metric = key.substring(split + 1);
+        if (!metric.equals("players") && !metric.equals("chunks") && !metric.equals("entities")) {
+            return null;
+        }
+        WorldSample world = collector.snapshot().world(worldName);
         if (world == null) {
             return "0";
         }
-        return switch (key.substring(split + 1)) {
+        return switch (metric) {
             case "players" -> Integer.toString(world.players());
             case "chunks" -> Integer.toString(world.chunks());
-            case "entities" -> Integer.toString(world.entities());
-            default -> null;
+            default -> Integer.toString(world.entities());
         };
     }
 
-    private String sampleLast() {
-        long lastSampleAt = plugin.collector().lastSampleAt();
+    private String sampleLast(MetricsCollector collector) {
+        long lastSampleAt = collector.lastSampleAt();
         return lastSampleAt <= 0L ? NO_SAMPLE : SAMPLE_TIME.format(Instant.ofEpochMilli(lastSampleAt));
     }
 
-    private String sampleAge() {
-        long lastSampleAt = plugin.collector().lastSampleAt();
+    private String sampleAge(MetricsCollector collector) {
+        long lastSampleAt = collector.lastSampleAt();
         if (lastSampleAt <= 0L) {
             return NO_SAMPLE;
         }
@@ -170,12 +178,57 @@ public final class ServAnsPlaceholders extends PlaceholderExpansion {
         return plugin.uploader() == null ? "not configured" : plugin.uploader().status();
     }
 
+    private static String lower(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isUpperCase(value.charAt(i))) {
+                return value.toLowerCase(Locale.ROOT);
+            }
+        }
+        return value;
+    }
+
     private static String tps(double value) {
         return decimal(value, 2);
     }
 
     private static String decimal(double value, int digits) {
-        return String.format(Locale.ROOT, "%." + digits + "f", value);
+        if (!Double.isFinite(value) || digits < 0) {
+            return "0";
+        }
+        if (digits > 3) {
+            digits = 3;
+        }
+        long scale = switch (digits) {
+            case 0 -> 1L;
+            case 1 -> 10L;
+            case 2 -> 100L;
+            default -> 1000L;
+        };
+        double scaledValue = value * scale;
+        if (scaledValue >= Long.MAX_VALUE || scaledValue <= Long.MIN_VALUE) {
+            return Double.toString(value);
+        }
+        long scaled = Math.round(scaledValue);
+        boolean negative = scaled < 0L;
+        if (negative) {
+            scaled = -scaled;
+        }
+        long whole = scaled / scale;
+        long fraction = scaled % scale;
+        StringBuilder sb = new StringBuilder(12);
+        if (negative) {
+            sb.append('-');
+        }
+        sb.append(whole);
+        if (digits > 0) {
+            sb.append('.');
+            long divisor = scale / 10L;
+            for (int i = 0; i < digits; i++) {
+                sb.append((char) ('0' + (fraction / divisor) % 10));
+                divisor /= 10L;
+            }
+        }
+        return sb.toString();
     }
 
     private static String megabytes(long bytes) {

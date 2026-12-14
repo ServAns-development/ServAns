@@ -40,11 +40,19 @@ public record MetricsSnapshot(
     }
 
     public int chunks() {
-        return worlds.stream().mapToInt(WorldSample::chunks).sum();
+        int total = 0;
+        for (WorldSample world : worlds) {
+            total += world.chunks();
+        }
+        return total;
     }
 
     public int entities() {
-        return worlds.stream().mapToInt(WorldSample::entities).sum();
+        int total = 0;
+        for (WorldSample world : worlds) {
+            total += world.entities();
+        }
+        return total;
     }
 
     public int worldCount() {

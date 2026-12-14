@@ -128,9 +128,10 @@ able to reload the config or trigger samples.
 ### Placeholders
 
 When [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) is installed, ServAns
-registers the `servans` expansion. Player, TPS, memory, CPU, uptime and disk values are read live.
-World, chunk and entity totals come from the most recent sample because a full world scan is too
-expensive to run on every placeholder request.
+registers the `servans` expansion. Live values (players, TPS, memory, CPU, uptime and disk) are
+refreshed at most twice a second, so a scoreboard or hologram can request them every tick without
+hammering the disk or the runtime. World, chunk and entity totals come from the most recent sample,
+and full world scans run at most once a minute even when samples are collected more often.
 
 | Placeholder | Value |
 | --- | --- |
@@ -214,12 +215,16 @@ Every sample interval, on the server thread:
 - Join and leave counts for the interval
 - Server software, Minecraft version and maximum players
 
+The expensive part of a sample (chunk, entity and per-world tick-time scans) runs at most once a
+minute. Shorter sample intervals reuse those counts and refresh only player counts and in-game time.
+
 Every 30 minutes:
 
 - Installed plugin list
 
 All database access happens on a dedicated single-thread executor with batched transactions. The tick
-thread only performs cheap state reads. Dashboard uploads use a separate executor.
+thread only performs cheap state reads. Dashboard uploads use a separate executor. Placeholder
+requests share a live snapshot that is refreshed at most twice a second.
 
 Sessions are tracked from join/quit/world-change events. Kills and deaths are recorded from death
 events. Playtime, worlds visited, session duration, join count and last seen are persisted locally per

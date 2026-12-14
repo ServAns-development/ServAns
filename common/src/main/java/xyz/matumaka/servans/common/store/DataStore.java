@@ -21,6 +21,7 @@ public final class DataStore {
 
     private final Database database;
     private final Dialect dialect;
+    private volatile String pluginsFingerprint;
 
     public DataStore(Database database) {
         this.database = database;
@@ -40,17 +41,46 @@ public final class DataStore {
     }
 
     public void recordSample(SampleBundle bundle) {
-        int chunks = bundle.worlds().stream().mapToInt(WorldSample::chunks).sum();
-        int entities = bundle.worlds().stream().mapToInt(WorldSample::entities).sum();
+        int chunks = 0;
+        int entities = 0;
+        for (WorldSample world : bundle.worlds()) {
+            chunks += world.chunks();
+            entities += world.entities();
+        }
+        int totalChunks = chunks;
+        int totalEntities = entities;
+        String fingerprint = bundle.plugins() == null ? null : pluginFingerprint(bundle.plugins());
+        boolean rewritePlugins = fingerprint != null && !fingerprint.equals(pluginsFingerprint);
         database.write(connection -> {
             upsertServer(connection, bundle.server(), bundle.ts());
-            insertSample(connection, bundle, chunks, entities);
+            insertSample(connection, bundle, totalChunks, totalEntities);
             replaceWorlds(connection, bundle);
-            if (bundle.plugins() != null) {
+            if (rewritePlugins) {
                 replacePlugins(connection, bundle);
             }
             replaceOnline(connection, bundle);
         });
+        if (rewritePlugins) {
+            pluginsFingerprint = fingerprint;
+        }
+    }
+
+    /**
+     * Cheap content key for the installed plugin list. The list is rescanned every
+     * few minutes, but it rarely changes, so the delete-and-reinsert cycle can be
+     * skipped on most samples.
+     */
+    private static String pluginFingerprint(List<PluginEntry> plugins) {
+        StringBuilder sb = new StringBuilder(plugins.size() * 48);
+        for (PluginEntry plugin : plugins) {
+            sb.append(plugin.name()).append('\u0001')
+                .append(plugin.version()).append('\u0001')
+                .append(plugin.apiVersion()).append('\u0001')
+                .append(plugin.website()).append('\u0001')
+                .append(plugin.author()).append('\u0001')
+                .append(plugin.description()).append('\u0002');
+        }
+        return sb.toString();
     }
 
     public void openSession(String sessionId, String serverId, UUID uuid, String name, String world, long joinedAt) {

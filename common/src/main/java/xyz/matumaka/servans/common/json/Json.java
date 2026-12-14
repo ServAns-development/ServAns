@@ -115,6 +115,8 @@ public final class Json {
         sb.append(number);
     }
 
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+
     private static void writeString(StringBuilder sb, String text) {
         sb.append('"');
         for (int i = 0; i < text.length(); i++) {
@@ -129,7 +131,8 @@ public final class Json {
                 case '\t' -> sb.append("\\t");
                 default -> {
                     if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
+                        sb.append('\\').append('u').append('0').append('0')
+                            .append(HEX[(c >> 4) & 0xF]).append(HEX[c & 0xF]);
                     } else {
                         sb.append(c);
                     }

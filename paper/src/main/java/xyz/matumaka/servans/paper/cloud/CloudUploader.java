@@ -24,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 /**
  * Pushes collected samples to the central ServAns dashboard.
@@ -33,6 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class CloudUploader implements AutoCloseable {
     private static final int MAX_QUEUED_SAMPLES = 20;
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
     private volatile CloudSettings settings;
     private final ServAnsLogger logger;
@@ -44,6 +46,10 @@ public final class CloudUploader implements AutoCloseable {
     private volatile String lastFailure;
     private volatile long lastSuccessAt;
     private volatile long lastFailureAt;
+    private volatile URI ingestUri;
+    private volatile String ingestUriSource = "";
+    private volatile String authorization;
+    private volatile String authorizationKey;
 
     public CloudUploader(CloudSettings settings, String pluginVersion, ServAnsLogger logger) {
         this.settings = settings;
@@ -71,8 +77,16 @@ public final class CloudUploader implements AutoCloseable {
 
     /** Applies cloud settings changed by a config reload without restarting the plugin. */
     public void applySettings(CloudSettings next) {
-        if (next != null) {
-            settings = next;
+        if (next == null) {
+            return;
+        }
+        CloudSettings previous = settings;
+        settings = next;
+        if (!next.ingestUrl().equals(previous.ingestUrl())) {
+            ingestUriSource = "";
+        }
+        if (!next.key().equals(previous.key())) {
+            authorizationKey = null;
         }
     }
 
@@ -156,6 +170,11 @@ public final class CloudUploader implements AutoCloseable {
     }
 
     private void send(SampleBundle bundle) {
+        URI uri = ingestUri();
+        if (uri == null) {
+            warn("Invalid cloud.url '" + settings.url() + "'");
+            return;
+        }
         String body;
         try {
             body = Json.write(payload(bundle));
@@ -166,11 +185,11 @@ public final class CloudUploader implements AutoCloseable {
 
         HttpRequest request;
         try {
-            request = HttpRequest.newBuilder(URI.create(settings.ingestUrl()))
+            request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(settings.timeoutSeconds()))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .header("Authorization", "Bearer " + settings.key())
+                .header("Authorization", authorization())
                 .header("User-Agent", userAgent)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
@@ -218,6 +237,28 @@ public final class CloudUploader implements AutoCloseable {
         }
     }
 
+    private URI ingestUri() {
+        String source = settings.ingestUrl();
+        if (!source.equals(ingestUriSource)) {
+            try {
+                ingestUri = URI.create(source);
+            } catch (IllegalArgumentException error) {
+                ingestUri = null;
+            }
+            ingestUriSource = source;
+        }
+        return ingestUri;
+    }
+
+    private String authorization() {
+        String key = settings.key();
+        if (!key.equals(authorizationKey)) {
+            authorization = "Bearer " + key;
+            authorizationKey = key;
+        }
+        return authorization;
+    }
+
     private Map<String, Object> payload(SampleBundle bundle) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("timestamp", bundle.ts());
@@ -243,7 +284,7 @@ public final class CloudUploader implements AutoCloseable {
         server.put("maxPlayers", bundle.server().maxPlayers());
         root.put("server", server);
 
-        List<Map<String, Object>> worlds = new ArrayList<>();
+        List<Map<String, Object>> worlds = new ArrayList<>(bundle.worlds().size());
         for (WorldSample world : bundle.worlds()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("world", world.world());
@@ -257,7 +298,7 @@ public final class CloudUploader implements AutoCloseable {
         root.put("worlds", worlds);
 
         if (bundle.plugins() != null) {
-            List<Map<String, Object>> plugins = new ArrayList<>();
+            List<Map<String, Object>> plugins = new ArrayList<>(bundle.plugins().size());
             for (PluginEntry plugin : bundle.plugins()) {
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("name", plugin.name());
@@ -271,7 +312,7 @@ public final class CloudUploader implements AutoCloseable {
             root.put("plugins", plugins);
         }
 
-        List<Map<String, Object>> online = new ArrayList<>();
+        List<Map<String, Object>> online = new ArrayList<>(bundle.online().size());
         for (OnlinePlayer player : bundle.online()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("uuid", player.uuid());
@@ -299,7 +340,7 @@ public final class CloudUploader implements AutoCloseable {
     }
 
     private static String truncate(String value) {
-        String clean = value.replaceAll("\\s+", " ").trim();
+        String clean = WHITESPACE.matcher(value).replaceAll(" ").trim();
         return clean.length() <= 240 ? clean : clean.substring(0, 237) + "...";
     }
 

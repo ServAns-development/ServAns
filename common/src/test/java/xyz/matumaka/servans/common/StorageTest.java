@@ -101,6 +101,18 @@ class StorageTest {
         assertEquals(1, scalar("SELECT COUNT(*) FROM plugins"));
         assertEquals(0, scalar("SELECT COUNT(*) FROM online_players"));
         assertEquals(2, scalar("SELECT COUNT(*) FROM world_samples"));
+
+        SampleBundle withUpdatedPlugin = new SampleBundle(
+            now + 2 * Time.MINUTE, server, 2, 20.0, 20.0, 20.0, 4.2,
+            800L * 1024 * 1024, 4096L * 1024 * 1024, 11.0, 150_000L,
+            List.of(new WorldSample("world", 130, 460, 2)),
+            List.of(new PluginEntry("EssentialsX", "2.22.0", "1.21", "https://essentialsx.net", "EssentialsX Team", "Essential commands")),
+            List.of(),
+            0, 0
+        );
+        store.recordSample(withUpdatedPlugin);
+        assertEquals(1, scalar("SELECT COUNT(*) FROM plugins"));
+        assertEquals("2.22.0", column("SELECT version FROM plugins"));
     }
 
     @Test
