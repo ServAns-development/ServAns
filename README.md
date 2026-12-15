@@ -1,6 +1,6 @@
 # ServAns
 
-![ServAns banner](https://raw.githubusercontent.com/ServAns-development/assets/main/png/banner.png)
+![ServAns banner](https://raw.githubusercontent.com/ServAns-development/assets/main/png/banner_background.png)
 
 [![CI](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
