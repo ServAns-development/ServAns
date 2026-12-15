@@ -4,7 +4,7 @@ Self-hosted Minecraft server analytics with a central web dashboard. The dashboa
 machine or VPS; the plugin connects **out** to it with a server key. Nothing is hosted inside the
 Minecraft server and no inbound website port is opened.
 
-Current release: **1.1-alpha** (commands, placeholders and dashboard push)
+Current release: **1.1-beta** (commands, placeholders and dashboard push)
 
 ## How it works
 
@@ -35,7 +35,7 @@ a separate background thread with a bounded queue and retry once.
 ./gradlew build
 ```
 
-The distributable jar is written to `paper/build/libs/ServAns-1.1-alpha.jar`.
+The distributable jar is written to `paper/build/libs/ServAns-1.1-beta.jar`.
 
 Run only the tests:
 
@@ -45,7 +45,7 @@ Run only the tests:
 
 ## Install
 
-1. Copy `ServAns-1.1-alpha.jar` into `plugins/`.
+1. Copy `ServAns-1.1-beta.jar` into `plugins/`.
 2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `plugins/ServAns/messages.yml`.
 3. Create a server on the website and paste the key into `cloud.key`.
 4. Restart the server.
