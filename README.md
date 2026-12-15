@@ -1,5 +1,10 @@
 # ServAns
 
+![ServAns banner](https://raw.githubusercontent.com/ServAns-development/assets/main/png/banner.png)
+
+[![CI](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A lightweight Minecraft plugin that streams server telemetry to the ServAns dashboard. It is the
 data-collection half of ServAns: the dashboard owns accounts, storage, history and alerts, while the
 plugin reads the values the game server already exposes and pushes them out over normal HTTPS.
@@ -223,7 +228,8 @@ paper/    Paper plugin: collector, scheduler adapter, uploader, commands, placeh
 
 ServAns uses the Paper API and PlaceholderAPI at compile time, HikariCP for connection pooling,
 SQLite JDBC and the MariaDB Java client for local storage. All third-party libraries remain under
-their own licenses. The plugin itself is MIT licensed; see [LICENSE](LICENSE).
+their own licenses. The plugin itself is MIT licensed; see [LICENSE](LICENSE). Report security issues
+privately as described in [SECURITY.md](SECURITY.md).
 
 ## Forking and self-hosting
 
