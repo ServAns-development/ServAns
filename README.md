@@ -1,35 +1,244 @@
 # ServAns
 
-Self-hosted Minecraft server analytics with a central web dashboard. The dashboard runs on your own
-machine or VPS; the plugin connects **out** to it with a server key. Nothing is hosted inside the
-Minecraft server and no inbound website port is opened.
+A lightweight Minecraft plugin that streams server telemetry to the ServAns dashboard. It is the
+data-collection half of ServAns: the dashboard owns accounts, storage, history and alerts, while the
+plugin reads the values the game server already exposes and pushes them out over normal HTTPS.
 
-Current release: **1.1-beta** (commands, placeholders and dashboard push)
+Current release: **1.1-beta**.
 
-## How it works
+ServAns is split across repositories:
 
-1. Run the ServAns website (`ServAns-website`).
-2. Sign in and create a server on the site.
-3. Copy the generated key into `plugins/ServAns/config.yml`.
-4. Restart the Minecraft server.
-5. Samples arrive at the dashboard within about a minute.
+| Repository | What it is |
+| --- | --- |
+| [ServAns](https://github.com/ServAns-development/ServAns) | This plugin, built for Paper, Purpur and Folia |
+| [ServAns-website](https://github.com/ServAns-development/ServAns-website) | The central dashboard, API and admin tools |
+| [ServAns-discord-bot](https://github.com/ServAns-development/ServAns-discord-bot) | Support tickets, web chat and Discord moderation |
+| [assets](https://github.com/ServAns-development/assets) | Logos, banners and teaser videos |
 
-Collection, retention, maintenance, privacy, logging and theme are configured per server on the
-dashboard and fetched by the plugin at startup and every five minutes. The local `config.yml`
+## What it does
+
+- Collects TPS, MSPT, player counts, JVM memory, process CPU, disk usage and uptime.
+- Collects per-world chunk, entity and player counts, plus in-game time and per-world tick time when
+  the server software exposes it.
+- Tracks sessions from join, quit and world-change events, and records kills and deaths.
+- Stores everything locally in SQLite or MySQL, so a dashboard outage never affects gameplay.
+- Uploads samples to the dashboard and pulls per-server settings back from it every five minutes.
+- Adds `/servans` commands for live statistics, a manual sample and config reload.
+- Registers a PlaceholderAPI expansion for scoreboards, holograms and other plugins.
+
+There is no inbound web server, no open port and no dashboard code inside the Minecraft server. The
+plugin only makes outbound requests, which means it works behind NAT, firewalls and hosting panels.
+
+## Design
+
+**Local-first.** Every sample is written to the plugin's own database before it is uploaded. Local
+history is kept so commands, placeholders and rollups keep working when the dashboard is unreachable.
+
+**Push, not poll.** The dashboard never connects to the Minecraft server. The plugin sends JSON to
+`POST <cloud.url>/api/ingest` with the server key and fetches settings from
+`GET <cloud.url>/api/plugin/settings`. Both use the same bearer token.
+
+**Cheap on the tick thread.** The tick thread only reads values that are already in memory. Database
+writes run one at a time on a dedicated thread with a bounded queue, and uploads use a separate
+single-thread executor. Expensive world scans run at most once a minute; shorter sample intervals
+reuse those counts and refresh only player counts and in-game time.
+
+**Folia-aware.** Collection uses the global region scheduler on Folia and the Bukkit scheduler on
+Paper/Purpur. Per-world chunk and entity scans are skipped on Folia because those world-wide reads
+are not region-safe.
+
+**Keys are never trusted to the client.** The dashboard stores only a SHA-256 hash of each server
+key. The plain key is shown once when a server is created or its key is rotated.
+
+## Compatibility
+
+| | |
+| --- | --- |
+| Java | 21 |
+| Server | Paper 1.21+ (compiled against Paper 1.21.8, `api-version: 1.21`) |
+| Also tested on | Purpur and Folia |
+| Local storage | SQLite by default; MySQL 8 or MariaDB 10.6+ optional |
+| Optional | PlaceholderAPI, Vault and LuckPerms are declared as soft dependencies |
+
+## Commands
+
+`/servans` requires `servans.command` (operators by default). The state-changing subcommands need an
+extra permission: `/servans reload` requires `servans.command.reload` and `/servans sample` requires
+`servans.command.sample`. Staff can therefore view statistics without being able to reload the
+config or trigger samples.
+
+- `/servans status` shows the server id and name, dashboard connection, players, TPS, MSPT, memory,
+  CPU, uptime and world totals.
+- `/servans players` lists online players with their world and ping.
+- `/servans tps` shows the 1m, 5m and 15m TPS.
+- `/servans mspt` shows the average tick time, tick budget usage, headroom and TPS.
+- `/servans stats` shows an overall summary: uptime, players, TPS, MSPT, memory, CPU, disk and worlds.
+- `/servans worlds` shows players, chunks and entities per world.
+- `/servans memory` shows JVM memory used, max, free and percent (alias: `/servans ram`).
+- `/servans disk` shows world container disk used, total, free and percent.
+- `/servans uptime` shows how long the server has been running.
+- `/servans sample` collects and uploads a sample immediately.
+- `/servans version` shows the ServAns, server and runtime versions.
+- `/servans reload` reloads `config.yml` and refreshes dashboard settings in the background.
+  `server.*` and `database.*` changes still require a restart; `cloud.*` changes apply immediately.
+- `/servans help` lists every subcommand.
+
+All command output lives in `messages.yml` and uses MiniMessage formatting. Run `/servans reload` to
+apply message edits without a restart.
+
+## Placeholders
+
+With [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) installed, ServAns
+registers the `servans` expansion. Live values are refreshed at most twice a second, so a scoreboard
+or hologram can request them every tick without hitting the disk or the runtime. World, chunk and
+entity totals come from the most recent sample; full world scans run at most once a minute.
+
+| Placeholder | Value |
+| --- | --- |
+| `%servans_status%` | `online`, `offline`, `connecting` or `not configured` |
+| `%servans_server_name%` / `%servans_server%` | Configured server name |
+| `%servans_server_id%` | Local server id |
+| `%servans_version%` | Installed ServAns version |
+| `%servans_players%` / `%servans_players_online%` | Online players |
+| `%servans_players_max%` / `%servans_max_players%` | Maximum players |
+| `%servans_tps%`, `%servans_tps_1m%`, `%servans_tps_5m%`, `%servans_tps_15m%` | TPS with two decimals |
+| `%servans_mspt%` | Average tick time |
+| `%servans_ram_used%`, `%servans_ram_max%`, `%servans_ram_percent%` | JVM memory in MB and percent used |
+| `%servans_cpu%` | Process CPU load in percent |
+| `%servans_uptime%` | Server uptime, for example `2h 14m` |
+| `%servans_chunks%`, `%servans_entities%`, `%servans_worlds%` | Totals from the latest sample |
+| `%servans_disk_used%`, `%servans_disk_max%`, `%servans_disk_percent%` | World container disk in MB and percent used |
+| `%servans_sample_last%` / `%servans_sample_time%` | Time of the most recent sample, for example `14:32:05` |
+| `%servans_sample_age%` | Time since the most recent sample, for example `45s` or `2m 10s` |
+| `%servans_sample_timestamp%` | Epoch milliseconds of the most recent sample |
+| `%servans_sample_interval%` | Configured number of seconds between samples |
+| `%servans_theme_title%`, `%servans_theme_accent%`, `%servans_theme_logo%` | Dashboard theme values |
+| `%servans_world_<world>_players%` | Live players in a specific world |
+| `%servans_world_<world>_chunks%` | Loaded chunks from the latest sample |
+| `%servans_world_<world>_entities%` | Entities from the latest sample |
+
+The shorter TPS aliases (`%servans_tps_1%`, `%servans_tps_5%`, `%servans_tps_15%`) and theme aliases
+(`theme_accent_color`, `theme_logo_url`) are also accepted. World, chunk and entity placeholders
+return `0` until the first sample that includes world statistics. Sample placeholders return `never`
+until the first sample has completed. Per-world scans are skipped on Folia.
+
+## Dashboard settings
+
+Collection, retention, maintenance, privacy, logging, alerts and theme are configured per server on
+the dashboard and fetched by the plugin at startup and every five minutes. The local `config.yml`
 only needs the dashboard connection and local storage settings.
 
-The plugin still stores samples locally, so a dashboard outage never affects gameplay. Uploads run on
-a separate background thread with a bounded queue and retry once.
+- `collection.interval-seconds` (10–3600) controls how often samples are collected.
+- `collection.world-stats` disables per-world chunk and entity sampling. It is skipped on Folia.
+- `collection.online-players` controls whether the detailed online player list is sent.
+- `collection.plugins` and `collection.plugin-scan-minutes` control the plugin inventory refresh.
+- `retention.raw-days`, `retention.minute-days` and `retention.hour-days` control local history cleanup.
+- `maintenance.interval-seconds` (30–3600) controls rollup and retention frequency.
+- `privacy.store-ips` opts in to sending the current address of each online player. It is off by
+  default. See [Privacy](#privacy).
+- `logging.debug` enables verbose ServAns diagnostics, including successful dashboard uploads.
+- `theme.title`, `theme.accent-color` and `theme.logo-url` are delivered to the plugin for branding.
 
-## Requirements
+Changes take effect on the next five-minute settings refresh. Invalid values are clamped to safe
+limits. If `cloud.key` is empty, the plugin logs a warning and keeps collecting locally. If the
+dashboard rejects the key, the console shows a clear warning; create a new server or rotate the key
+on the site.
+
+## What is collected
+
+Every sample interval:
+
+- Online players with world and ping
+- TPS (1m, 5m, 15m) and MSPT
+- Used and maximum JVM memory, process CPU load, disk used/total, uptime
+- Loaded chunks, entities and players per world (Paper/Purpur only)
+- Join and leave counts for the interval
+- Server software, Minecraft version and maximum players
+
+Every 30 minutes by default:
+
+- The installed plugin list, including name, version, `api-version`, author, website and description
+
+Sessions, playtime, worlds visited, session duration, join count, kills, deaths and last-seen times
+are persisted locally per player and per server.
+
+No chat messages or executed commands are collected or stored. Player IP addresses are optional and
+off by default. The server's own public upload address is seen by the dashboard when the plugin
+connects; it is used only for the admin network overview.
+
+## Privacy
+
+- **No player IPs by default.** With `privacy.store-ips` off, no address is stored locally or sent.
+- **Opt-in IP storage.** When a server owner enables it, the plugin includes every currently online
+  player's address in the sample. The dashboard keeps the latest address per player for the country
+  map, country leaderboard and alt-account grouping, and only accounts with access to that server's
+  Players or Geolocations sections can see it. Turning the setting off removes the stored addresses
+  and location history with the next sample.
+- **Server host address.** The public address a server uploads from is stored on the server record so
+  staff can show where servers are hosted. It is not a player address.
+- **No advertising or analytics SDKs.** The plugin contains no third-party telemetry, tracking or
+  advertising code. The only outbound requests go to the configured ServAns dashboard URL.
+- **Data deletion.** The local store exposes `DataStore#deletePlayer(UUID)`, which removes a player
+  from the player, session and world-time tables. There is no in-game deletion command yet. On the
+  dashboard, deleting a server removes its samples and player history.
+
+## Storage and retention
+
+| Data | Default retention |
+| --- | --- |
+| Raw samples and world samples | 7 days |
+| Minute rollups | 30 days |
+| Hourly rollups | 365 days |
+
+A background maintenance job runs every 60 seconds by default. It rolls completed minutes into
+`samples_minute`, completed hours into `samples_hour`, and applies retention cleanup. Rollup state is
+checkpointed in `job_state`, so restarts do not reprocess old windows.
+
+Tables created by the automatic migrations:
+
+- `servers`, `plugins`, `online_players`
+- `samples`, `world_samples`
+- `samples_minute`, `samples_hour`
+- `players`, `player_sessions`, `player_stats`, `player_worlds`
+- `schema_version`, `job_state`
+
+## Architecture
+
+```
+common/   Shared model, config records, JSON writer, database layer, migrations, rollups, DataStore
+paper/    Paper plugin: collector, scheduler adapter, uploader, commands, placeholders, messages
+```
+
+| Area | Main classes |
+| --- | --- |
+| Plugin lifecycle | `ServAnsPlugin`, `StartupBanner` |
+| Collection | `MetricsCollector`, `SystemMetrics`, `ActivityCounters`, `SessionTracker` |
+| Scheduling | `PlatformScheduler`, `PaperScheduler` |
+| Uploads and settings sync | `CloudUploader` |
+| Local persistence | `DataStore`, `Database`, `Migrations` |
+| Maintenance | `MaintenanceService` |
+| Commands and placeholders | `ServAnsCommand`, `ServAnsPlaceholders`, `Messages` |
+
+## Credits
+
+ServAns uses the Paper API and PlaceholderAPI at compile time, HikariCP for connection pooling,
+SQLite JDBC and the MariaDB Java client for local storage. All third-party libraries remain under
+their own licenses. The plugin itself is MIT licensed; see [LICENSE](LICENSE).
+
+## Forking and self-hosting
+
+Everything below is only needed if you want to run your own plugin or build from source. A normal
+server owner downloads the release jar and configures it on a ServAns dashboard.
+
+### Requirements
 
 - Java 21
 - Paper 1.21.x (Purpur and Folia are supported)
-- SQLite by default; MySQL 8 or MariaDB 10.6+ optional for local storage
-- An HTTPS URL for the ServAns website
-- Gradle wrapper included; no local Gradle installation needed
+- SQLite by default; MySQL 8 or MariaDB 10.6+ optional
+- The URL of a running ServAns website
+- The Gradle wrapper is included; no local Gradle installation is needed
 
-## Build
+### Build
 
 ```bash
 ./gradlew build
@@ -43,17 +252,16 @@ Run only the tests:
 ./gradlew :common:test
 ```
 
-## Install
+### Install
 
-1. Copy `ServAns-1.1-beta.jar` into `plugins/`.
-2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `plugins/ServAns/messages.yml`.
-3. Create a server on the website and paste the key into `cloud.key`.
-4. Restart the server.
+1. Put `ServAns-1.1-beta.jar` into `plugins/`.
+2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `messages.yml`.
+3. Create a server on the dashboard and paste the generated key into `cloud.key`.
+4. Restart the server. Samples arrive within about a minute with the default interval.
 
-The local database is created at `plugins/ServAns/servans.db` by default and is not required for the
-dashboard to work.
+The local database is created at `plugins/ServAns/servans.db` by default.
 
-## Configuration
+### Configuration
 
 ```yaml
 server:
@@ -82,195 +290,28 @@ the file. Older collection, retention, maintenance, privacy, logging and theme s
 automatically because those settings now live on the dashboard.
 
 - `server.id` is the local id used for the plugin's own database. It is generated once and can be
-  changed to a URL-safe slug using lowercase letters, digits, `_` and `-` (2 to 64 characters).
-  The dashboard identifies the server by its key, not this id.
+  changed to a URL-safe slug using lowercase letters, digits, `_` and `-` (2 to 64 characters). The
+  dashboard identifies the server by its key, not this id.
 - `cloud.enabled` turns dashboard uploads and settings sync on or off.
-- `cloud.url` is the base URL of the ServAns website, for example `https://servans.matumaka.com`.
-- `cloud.key` is the key shown once when you create or rotate a server on the website.
+- `cloud.url` is the base URL of the ServAns website.
+- `cloud.key` is the key shown once when a server is created or rotated on the dashboard.
 - `cloud.timeout-seconds` is the HTTP timeout, clamped to 1 to 60 seconds.
-- `database.pool-size` applies to SQLite and MySQL. The legacy `database.mysql.pool-size` key is
-  migrated automatically.
+- `database.pool-size` applies to SQLite and MySQL.
+
+To use MySQL, set `database.type: mysql` and fill in the `mysql` block. Schema migrations run
+automatically on startup. Use a dedicated database and user.
 
 ### Messages
 
-All command output and the console startup messages live in `messages.yml`. The file is created on
-first start and is never overwritten, so edits survive upgrades. Values use
-[MiniMessage](https://docs.advntr.dev/minimessage/format.html) formatting and `<placeholder>` tokens
-that the plugin fills in, for example `<name>`, `<online>` or `<value>`.
+`messages.yml` is created on first start and is never overwritten, so edits survive upgrades. Values
+use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) formatting and `<placeholder>`
+tokens that the plugin fills in. A missing key shows `Missing message: <key>` in game instead of
+failing the command; console messages are rendered as plain text.
 
-Run `/servans reload` to apply message changes without restarting. If a key is missing, the plugin
-shows `Missing message: <key>` in game instead of failing the command. Console messages are rendered
-as plain text, so colors are ignored there.
+### Fork checklist
 
-### Commands
-
-`/servans` requires the `servans.command` permission (operators by default). The state-changing
-subcommands need an extra permission: `/servans reload` requires `servans.command.reload` and
-`/servans sample` requires `servans.command.sample`. This lets staff view statistics without being
-able to reload the config or trigger samples.
-
-- `/servans status` shows the server id and name, dashboard connection, players, TPS, MSPT,
-  memory, CPU, uptime and world totals.
-- `/servans players` lists online players with their world and ping.
-- `/servans tps` shows the 1m, 5m and 15m TPS.
-- `/servans mspt` shows the average tick time, tick budget usage, headroom and TPS.
-- `/servans stats` shows an overall summary: uptime, players, TPS, MSPT, memory, CPU, disk and worlds.
-- `/servans worlds` shows players, chunks and entities per world.
-- `/servans memory` shows JVM memory used, max, free and percent (alias: `/servans ram`).
-- `/servans disk` shows world container disk used, total, free and percent.
-- `/servans uptime` shows how long the server has been running.
-- `/servans sample` collects and uploads a sample immediately.
-- `/servans version` shows the ServAns, server and runtime versions.
-- `/servans reload` reloads `config.yml` and refreshes the dashboard settings in the background.
-  `server.*` and `database.*` changes still require a restart; `cloud.*` changes apply immediately.
-- `/servans help` lists all subcommands.
-
-### Placeholders
-
-When [PlaceholderAPI](https://www.spigotmc.org/resources/placeholderapi.6245/) is installed, ServAns
-registers the `servans` expansion. Live values (players, TPS, memory, CPU, uptime and disk) are
-refreshed at most twice a second, so a scoreboard or hologram can request them every tick without
-hammering the disk or the runtime. World, chunk and entity totals come from the most recent sample,
-and full world scans run at most once a minute even when samples are collected more often.
-
-| Placeholder | Value |
-| --- | --- |
-| `%servans_status%` | `online`, `offline`, `connecting` or `not configured` |
-| `%servans_server_name%` | Configured server name |
-| `%servans_server_id%` | Local server id |
-| `%servans_version%` | Installed ServAns version |
-| `%servans_players%` / `%servans_players_max%` | Online and maximum players |
-| `%servans_tps%`, `%servans_tps_1m%`, `%servans_tps_5m%`, `%servans_tps_15m%` | TPS with two decimals |
-| `%servans_mspt%` | Average tick time |
-| `%servans_ram_used%`, `%servans_ram_max%`, `%servans_ram_percent%` | JVM memory in MB and percent used |
-| `%servans_cpu%` | Process CPU load in percent |
-| `%servans_uptime%` | Server uptime, for example `2h 14m` |
-| `%servans_chunks%`, `%servans_entities%`, `%servans_worlds%` | Totals from the latest sample |
-| `%servans_disk_used%`, `%servans_disk_max%`, `%servans_disk_percent%` | World container disk in MB and percent used |
-| `%servans_sample_last%` | Time of the most recent sample, for example `14:32:05` |
-| `%servans_sample_age%` | Time since the most recent sample, for example `45s` or `2m 10s` |
-| `%servans_sample_timestamp%` | Epoch milliseconds of the most recent sample |
-| `%servans_sample_interval%` | Configured number of seconds between samples |
-| `%servans_theme_title%`, `%servans_theme_accent%`, `%servans_theme_logo%` | Dashboard theme values |
-| `%servans_world_<world>_players%` | Live players in a specific world |
-| `%servans_world_<world>_chunks%` | Loaded chunks from the latest sample |
-| `%servans_world_<world>_entities%` | Entities from the latest sample |
-
-World, chunk and entity placeholders return `0` until the first sample that includes world statistics.
-Sample placeholders return `never` until the first sample has completed.
-Per-world scans are skipped on Folia.
-
-### Dashboard settings
-
-Open the server on the dashboard and click **Settings**. The plugin fetches the result from
-`GET <cloud.url>/api/plugin/settings` with the same bearer key and applies it at runtime:
-
-- `collection.interval-seconds` (10–3600) controls how often samples are collected.
-- `collection.world-stats` disables per-world chunk and entity sampling. It is automatically skipped on Folia.
-- `collection.online-players` controls whether the detailed online player list is sent.
-- `collection.plugins` and `collection.plugin-scan-minutes` control the plugin inventory refresh.
-- `retention.raw-days`, `retention.minute-days` and `retention.hour-days` control local history cleanup.
-- `maintenance.interval-seconds` (30–3600) controls rollup and retention frequency.
-- `privacy.store-ips` is reserved for the web/auth milestone. No player IP addresses are stored.
-- `logging.debug` enables verbose ServAns diagnostics, including successful dashboard uploads.
-- `theme.title`, `theme.accent-color` and `theme.logo-url` are delivered to the plugin for branding.
-
-Changes take effect on the next five-minute settings refresh. Invalid values are clamped to safe limits.
-
-If `cloud.key` is empty, the plugin logs a warning with the dashboard URL and keeps collecting
-locally. If the dashboard rejects the key, you will see a clear warning in the console; create a new
-server or rotate the key on the site.
-
-### Upload payload
-
-Every sample is sent as JSON to `POST <cloud.url>/api/ingest` with:
-
-```http
-Authorization: Bearer <cloud.key>
-Content-Type: application/json
-```
-
-The payload includes:
-
-- timestamp, online players, joins and leaves
-- TPS 1m/5m/15m, MSPT, memory used/max, CPU, disk used/total and uptime
-- server name, software, Minecraft version and max players
-- per-world chunks, entities, players, tick time (when the server exposes it) and in-game time
-- plugin list when the scan runs
-- online player names, worlds and ping
-
-### MySQL
-
-Set `database.type: mysql` and fill in the `mysql` block. Schema migrations run automatically on
-startup. Use a dedicated database and user.
-
-## What is collected
-
-Every sample interval, on the server thread:
-
-- Online players with world and ping
-- TPS (1m, 5m, 15m) and MSPT
-- Used and maximum JVM memory, process CPU load, disk used/total, uptime
-- Loaded chunks, entities and players per world (Paper/Purpur only)
-- Join and leave counts for the interval
-- Server software, Minecraft version and maximum players
-
-The expensive part of a sample (chunk, entity and per-world tick-time scans) runs at most once a
-minute. Shorter sample intervals reuse those counts and refresh only player counts and in-game time.
-
-Every 30 minutes:
-
-- Installed plugin list
-
-All database access happens on a dedicated single-thread executor with batched transactions. The tick
-thread only performs cheap state reads. Dashboard uploads use a separate executor. Placeholder
-requests share a live snapshot that is refreshed at most twice a second.
-
-Sessions are tracked from join/quit/world-change events. Kills and deaths are recorded from death
-events. Playtime, worlds visited, session duration, join count and last seen are persisted locally per
-player and per server.
-
-No chat, commands or IP addresses are stored.
-
-## Storage and retention
-
-| Data | Default retention |
-| --- | --- |
-| Raw samples and world samples | 7 days |
-| Minute rollups | 30 days |
-| Hourly rollups | 365 days |
-
-A background maintenance job runs every 60 seconds. It rolls completed minutes into `samples_minute`,
-completed hours into `samples_hour`, and applies retention cleanup. Rollup state is checkpointed in
-`job_state`, so restarts do not reprocess old windows.
-
-### Tables
-
-- `servers`, `plugins`, `online_players`
-- `samples`, `world_samples`
-- `samples_minute`, `samples_hour`
-- `players`, `player_sessions`, `player_stats`, `player_worlds`
-- `schema_version`, `job_state`
-
-## Folia notes
-
-Collection is scheduled through the Folia global region scheduler when Folia is detected, and through
-the Bukkit scheduler on Paper/Purpur. Async database and dashboard work always uses dedicated
-executors. Per-world chunk and entity scans are skipped on Folia because those world-wide reads are not
-region-safe.
-
-## Privacy
-
-- No player IPs are stored.
-- A player data deletion API exists in `DataStore#deletePlayer(UUID)` and will be exposed through an
-  admin command in milestone 2.
-- World names, player names, UUIDs, sessions and aggregate server metrics are stored.
-
-## Roadmap
-
-1. Common module, database layer, migrations, Paper metrics collector ✅
-2. Central dashboard, API keys, server limits ✅
-3. In-game commands and auth
-4. Player pages, query, settings, badges
-5. Velocity and Bungee modules, network linking
-6. Documentation, reverse proxy guides, release packaging
+- Replace the `website` and `author` fields in `paper/src/main/resources/plugin.yml`.
+- Change the default dashboard URL in `common/.../config/CloudSettings.java` and
+  `paper/src/main/resources/config.yml` if you run a different dashboard.
+- Keep the MIT license notice if you distribute a modified plugin.
+- Pair the fork with the matching `ServAns-website` version so the settings payload stays compatible.
