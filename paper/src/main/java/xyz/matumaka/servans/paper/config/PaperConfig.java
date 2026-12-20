@@ -87,7 +87,7 @@ public final class PaperConfig {
                 changed = true;
             }
             for (String key : new String[]{
-                "theme", "retention", "collection", "maintenance", "privacy", "logging"
+                "web", "theme", "retention", "collection", "maintenance", "privacy", "logging"
             }) {
                 if (config.isSet(key)) {
                     config.set(key, null);

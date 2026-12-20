@@ -9,7 +9,7 @@ A lightweight Minecraft plugin that streams server telemetry to the ServAns dash
 data-collection half of ServAns: the dashboard owns accounts, storage, history and alerts, while the
 plugin reads the values the game server already exposes and pushes them out over normal HTTPS.
 
-Current release: **1.1-beta**.
+Current release: **1.1**.
 
 ServAns is split across repositories:
 
@@ -124,8 +124,9 @@ entity totals come from the most recent sample; full world scans run at most onc
 
 The shorter TPS aliases (`%servans_tps_1%`, `%servans_tps_5%`, `%servans_tps_15%`) and theme aliases
 (`theme_accent_color`, `theme_logo_url`) are also accepted. World, chunk and entity placeholders
-return `0` until the first sample that includes world statistics. Sample placeholders return `never`
-until the first sample has completed. Per-world scans are skipped on Folia.
+return `0` until the first sample that includes world statistics. Sample time and age placeholders
+return `never` until the first sample has completed; `sample_timestamp` returns `0` and
+`sample_interval` is always available. Per-world scans are skipped on Folia.
 
 ## Dashboard settings
 
@@ -145,9 +146,10 @@ only needs the dashboard connection and local storage settings.
 - `theme.title`, `theme.accent-color` and `theme.logo-url` are delivered to the plugin for branding.
 
 Changes take effect on the next five-minute settings refresh. Invalid values are clamped to safe
-limits. If `cloud.key` is empty, the plugin logs a warning and keeps collecting locally. If the
-dashboard rejects the key, the console shows a clear warning; create a new server or rotate the key
-on the site.
+limits. If `cloud.key` is empty, the plugin logs a warning and disables itself without affecting the
+rest of the server. If the dashboard is temporarily unreachable, the plugin keeps collecting and
+storing samples locally. If the dashboard rejects the key, the console shows a clear warning; create
+a new server or rotate the key on the site.
 
 ## What is collected
 
@@ -250,7 +252,7 @@ server owner downloads the release jar and configures it on a ServAns dashboard.
 ./gradlew build
 ```
 
-The distributable jar is written to `paper/build/libs/ServAns-1.1-beta.jar`.
+The distributable jar is written to `paper/build/libs/ServAns-1.1.jar`.
 
 Run only the tests:
 
@@ -260,7 +262,7 @@ Run only the tests:
 
 ### Install
 
-1. Put `ServAns-1.1-beta.jar` into `plugins/`.
+1. Put `ServAns-1.1.jar` into `plugins/`.
 2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `messages.yml`.
 3. Create a server on the dashboard and paste the generated key into `cloud.key`.
 4. Restart the server. Samples arrive within about a minute with the default interval.
@@ -292,8 +294,9 @@ database:
 ```
 
 ServAns merges new keys into an existing `config.yml` on startup, so upgrades do not require deleting
-the file. Older collection, retention, maintenance, privacy, logging and theme sections are removed
-automatically because those settings now live on the dashboard.
+the file. Older `web`, collection, retention, maintenance, privacy, logging and theme sections are
+removed automatically; the dashboard now handles collection settings, and the plugin no longer opens
+an inbound web server.
 
 - `server.id` is the local id used for the plugin's own database. It is generated once and can be
   changed to a URL-safe slug using lowercase letters, digits, `_` and `-` (2 to 64 characters). The
