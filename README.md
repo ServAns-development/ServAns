@@ -5,6 +5,10 @@
 [![CI](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ServAns-development/ServAns/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+> [!Warning]
+> This is the `dev` branch for upcoming work. Builds and guides here may change before release;
+> use the latest tagged release on `main` unless you are testing development builds.
+
 A lightweight Minecraft plugin that streams server telemetry to the ServAns dashboard. It is the
 data-collection half of ServAns: the dashboard owns accounts, storage, history and alerts, while the
 plugin reads the values the game server already exposes and pushes them out over normal HTTPS.
