@@ -1,0 +1,5 @@
+name: ServAns
+version: '${version}'
+main: xyz.matumaka.servans.bungee.ServAnsBungeePlugin
+description: Network-wide player counts and proxy heartbeat for ServAns
+author: matumaka

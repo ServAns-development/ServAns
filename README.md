@@ -9,7 +9,8 @@ A lightweight Minecraft plugin that streams server telemetry to the ServAns dash
 data-collection half of ServAns: the dashboard owns accounts, storage, history and alerts, while the
 plugin reads the values the game server already exposes and pushes them out over normal HTTPS.
 
-Current release: **1.1**.
+Current version: **2.0** (network support, developed on the `dev` branch). The latest stable release
+is **1.1**.
 
 ServAns is split across repositories:
 
@@ -30,6 +31,8 @@ ServAns is split across repositories:
 - Uploads samples to the dashboard and pulls per-server settings back from it every five minutes.
 - Adds `/servans` commands for live statistics, a manual sample and config reload.
 - Registers a PlaceholderAPI expansion for scoreboards, holograms and other plugins.
+- Optional Velocity and BungeeCord proxy plugins report network-wide player counts, each player's
+  current backend and per-server player counts to a ServAns network.
 
 There is no inbound web server, no open port and no dashboard code inside the Minecraft server. The
 plugin only makes outbound requests, which means it works behind NAT, firewalls and hosting panels.
@@ -62,6 +65,7 @@ key. The plain key is shown once when a server is created or its key is rotated.
 | Java | 21 |
 | Server | Paper 1.21+ (compiled against Paper 1.21.8, `api-version: 1.21`) |
 | Also tested on | Purpur and Folia |
+| Proxies | Velocity 3.x (`ServAns-Velocity-<version>.jar`) and BungeeCord 1.21+ (`ServAns-Bungee-<version>.jar`) |
 | Local storage | SQLite by default; MySQL 8 or MariaDB 10.6+ optional |
 | Optional | PlaceholderAPI, Vault and LuckPerms are declared as soft dependencies |
 
@@ -151,6 +155,52 @@ rest of the server. If the dashboard is temporarily unreachable, the plugin keep
 storing samples locally. If the dashboard rejects the key, the console shows a clear warning; create
 a new server or rotate the key on the site.
 
+## Networks (Velocity and BungeeCord)
+
+> Network support is new in version 2.0 and the dashboard side is currently an admin-only preview.
+> Only staff accounts can open the Networks pages on the website; proxy and backend plugins connect
+> with the shared network key as described below.
+
+A ServAns network links one proxy with any number of backend servers so the dashboard can show who is
+online across the whole network, which backend each player is on, and the health of every backend in
+one place. Networks use a single shared network key instead of a per-server approval flow.
+
+1. Create a network on the dashboard (`Networks` → `Create network`) and copy the network key
+   (`svn_…`). It is shown only once; rotate it later if it leaks.
+2. Install `ServAns-Velocity-<version>.jar` in the proxy's `plugins/` folder (or
+   `ServAns-Bungee-<version>.jar` on BungeeCord) and start the proxy once. The plugin generates
+   `plugins/servans/config.yml` on Velocity or `plugins/ServAns/config.yml` on BungeeCord.
+3. Paste the network key into the proxy's `cloud.key` and restart the proxy.
+4. On every backend that should appear in the network, keep its own server key in `cloud.key` and
+   add the shared network key under `network.key` with the name the proxy uses for that server:
+
+```yaml
+cloud:
+  enabled: true
+  url: 'https://servans.matumaka.com'
+  key: '<this server key>'
+network:
+  key: 'svn_…'
+  server-name: 'lobby'
+```
+
+The proxy sends a heartbeat to `POST <cloud.url>/api/network/ingest` every 10 seconds using the
+network key as a bearer token. Each backend sends `network.key` and `network.server-name` with its
+normal telemetry upload; the dashboard links the server to the network only when the key matches an
+active network and the server is not already linked to a different one. A backend never changes
+networks on its own — delete the network (or the server's link by deleting the network) to unlink it.
+
+- Players are identified across servers by their Mojang UUID.
+- Per-player IP addresses are stored with network player rows only when the backend the player is
+  currently on has `privacy.store-ips` enabled. Shared-IP groups on the network page follow the same
+  rule.
+- Free accounts include 1 active network. Extra networks are kept, not deleted: the oldest network
+  stays active and the rest are paused (read-only, proxy heartbeats rejected, new backends cannot
+  join) until Premium is restored or the extra networks are deleted. Premium and staff accounts have
+  unlimited networks.
+- Servers still count toward the account's normal 3-server Free limit; a network itself can hold any
+  number of servers, including servers owned by other accounts that present the same network key.
+
 ## What is collected
 
 Every sample interval:
@@ -212,8 +262,11 @@ Tables created by the automatic migrations:
 ## Architecture
 
 ```
-common/   Shared model, config records, JSON writer, database layer, migrations, rollups, DataStore
-paper/    Paper plugin: collector, scheduler adapter, uploader, commands, placeholders, messages
+common/        Shared model, config records, JSON writer, database layer, migrations, rollups, DataStore
+paper/         Paper plugin: collector, scheduler adapter, uploader, commands, placeholders, messages
+proxy-common/  Shared proxy config loader, heartbeat snapshot and HTTP client
+velocity/      Velocity proxy plugin (scheduler, player and server snapshot)
+bungee/        BungeeCord proxy plugin (scheduler, player and server snapshot)
 ```
 
 | Area | Main classes |
@@ -225,6 +278,7 @@ paper/    Paper plugin: collector, scheduler adapter, uploader, commands, placeh
 | Local persistence | `DataStore`, `Database`, `Migrations` |
 | Maintenance | `MaintenanceService` |
 | Commands and placeholders | `ServAnsCommand`, `ServAnsPlaceholders`, `Messages` |
+| Proxy network heartbeat | `ProxyConfig`, `ProxySnapshot`, `ProxyCloudClient`, `ServAnsVelocityPlugin`, `ServAnsBungeePlugin` |
 
 ## Credits
 
@@ -252,7 +306,8 @@ server owner downloads the release jar and configures it on a ServAns dashboard.
 ./gradlew build
 ```
 
-The distributable jar is written to `paper/build/libs/ServAns-1.1.jar`.
+The distributable jars are written to `paper/build/libs/ServAns-2.0.jar`,
+`velocity/build/libs/ServAns-Velocity-2.0.jar` and `bungee/build/libs/ServAns-Bungee-2.0.jar`.
 
 Run only the tests:
 
@@ -262,12 +317,19 @@ Run only the tests:
 
 ### Install
 
-1. Put `ServAns-1.1.jar` into `plugins/`.
+1. Put `ServAns-2.0.jar` into `plugins/`.
 2. Start the server once. ServAns generates `plugins/ServAns/config.yml` and `messages.yml`.
 3. Create a server on the dashboard and paste the generated key into `cloud.key`.
 4. Restart the server. Samples arrive within about a minute with the default interval.
+5. Optional: to join the server to a network, add the shared network key under `network.key` and set
+   `network.server-name` to the proxy's name for this server.
 
 The local database is created at `plugins/ServAns/servans.db` by default.
+
+Proxy jars are installed the same way: drop `ServAns-Velocity-2.0.jar` into Velocity's `plugins/` or
+`ServAns-Bungee-2.0.jar` into BungeeCord's `plugins/`, let the plugin generate `config.yml`, then set
+`cloud.key` to the network key and restart the proxy. The proxy config only has `cloud.*`
+(`enabled`, `url`, `key`, `timeout-seconds`) and `proxy.*` (`name`, `interval-seconds`).
 
 ### Configuration
 
@@ -280,6 +342,9 @@ cloud:
   url: 'https://servans.matumaka.com'
   key: ''
   timeout-seconds: 10
+network:
+  key: ''
+  server-name: ''
 database:
   type: sqlite
   pool-size: 6
@@ -305,6 +370,10 @@ an inbound web server.
 - `cloud.url` is the base URL of the ServAns website.
 - `cloud.key` is the key shown once when a server is created or rotated on the dashboard.
 - `cloud.timeout-seconds` is the HTTP timeout, clamped to 1 to 60 seconds.
+- `network.key` is the shared key of the ServAns network this backend belongs to. Leave it empty to
+  keep the server outside any network.
+- `network.server-name` is the name the proxy uses for this backend (for example `lobby`). When
+  empty, the plugin sends its configured `server.name` instead.
 - `database.pool-size` applies to SQLite and MySQL.
 
 To use MySQL, set `database.type: mysql` and fill in the `mysql` block. Schema migrations run
@@ -319,7 +388,8 @@ failing the command; console messages are rendered as plain text.
 
 ### Fork checklist
 
-- Replace the `website` and `author` fields in `paper/src/main/resources/plugin.yml`.
+- Replace the `website` and `author` fields in `paper/src/main/resources/plugin.yml`,
+  `bungee/src/main/resources/plugin.yml` and `velocity/src/main/resources/velocity-plugin.json`.
 - Change the default dashboard URL in `common/.../config/CloudSettings.java` and
   `paper/src/main/resources/config.yml` if you run a different dashboard.
 - Keep the MIT license notice if you distribute a modified plugin.

@@ -1,0 +1,8 @@
+{
+  "id": "servans",
+  "name": "ServAns",
+  "version": "${version}",
+  "description": "Network-wide player counts and proxy heartbeat for ServAns",
+  "authors": ["matumaka"],
+  "main": "xyz.matumaka.servans.velocity.ServAnsVelocityPlugin"
+}

@@ -325,6 +325,15 @@ public final class CloudUploader implements AutoCloseable {
             online.add(entry);
         }
         root.put("online", online);
+
+        if (settings.networkConfigured()) {
+            Map<String, Object> network = new LinkedHashMap<>();
+            network.put("key", settings.networkKey());
+            network.put("server", settings.networkServer().isBlank()
+                ? bundle.server().name()
+                : settings.networkServer());
+            root.put("network", network);
+        }
         return root;
     }
 

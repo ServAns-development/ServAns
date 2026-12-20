@@ -46,7 +46,9 @@ public final class PaperConfig {
             config.getBoolean("cloud.enabled", true),
             config.getString("cloud.url", CloudSettings.DEFAULT_URL),
             config.getString("cloud.key", ""),
-            config.getInt("cloud.timeout-seconds", 10)
+            config.getInt("cloud.timeout-seconds", 10),
+            config.getString("network.key", ""),
+            config.getString("network.server-name", "")
         );
         DatabaseType type = DatabaseType.parse(config.getString("database.type", "sqlite"));
         DatabaseSettings database = new DatabaseSettings(

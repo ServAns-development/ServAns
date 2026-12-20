@@ -1,0 +1,14 @@
+# ServAns proxy plugin for Velocity.
+# This file lives in plugins/servans/config.yml on a Velocity proxy.
+# Paste the shared network key from the ServAns dashboard. Every backend server
+# that should appear in the network uses the same key in its own config.yml.
+cloud:
+  enabled: true
+  url: 'https://servans.matumaka.com'
+  key: ''
+  timeout-seconds: 10
+proxy:
+  # Shown on the dashboard when this proxy reports in.
+  name: 'My Proxy'
+  # How often the proxy reports online players and server counts, in seconds.
+  interval-seconds: 10

@@ -9,6 +9,12 @@ cloud:
   url: 'https://servans.matumaka.com'
   key: ''
   timeout-seconds: 10
+# Optional: join this backend to a ServAns network (Velocity/BungeeCord proxy).
+# Keep cloud.key as this server's own key and paste the network's shared key here.
+network:
+  key: ''
+  # Name the proxy uses for this backend, e.g. "lobby" from velocity.toml or config.yml.
+  server-name: ''
 # Local plugin storage. The dashboard stores its own copy in MongoDB.
 database:
   type: sqlite

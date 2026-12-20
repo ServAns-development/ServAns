@@ -32,6 +32,14 @@ class ConfigTest {
         assertFalse(defaults.configured());
 
         assertFalse(new CloudSettings(false, "https://example.com", "key", 10).configured());
+
+        CloudSettings network = new CloudSettings(
+            true, "https://example.com", "key", 10, "  svn_network  ", "  lobby  "
+        );
+        assertEquals("svn_network", network.networkKey());
+        assertEquals("lobby", network.networkServer());
+        assertTrue(network.networkConfigured());
+        assertFalse(new CloudSettings(true, "https://example.com", "key", 10).networkConfigured());
     }
 
     @Test
