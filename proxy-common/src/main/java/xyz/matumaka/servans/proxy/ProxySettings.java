@@ -1,12 +1,15 @@
 package xyz.matumaka.servans.proxy;
 
+import xyz.matumaka.servans.common.config.DiscordSettings;
+
 public record ProxySettings(
     boolean enabled,
     String url,
     String key,
     int timeoutSeconds,
     String name,
-    int intervalSeconds
+    int intervalSeconds,
+    DiscordSettings discord
 ) {
     public static final String DEFAULT_URL = "https://servans.matumaka.com";
 
@@ -20,6 +23,7 @@ public record ProxySettings(
         }
         // The dashboard marks a proxy offline after 2 minutes without a heartbeat.
         intervalSeconds = Math.max(5, Math.min(60, intervalSeconds));
+        discord = discord == null ? DiscordSettings.defaults() : discord;
     }
 
     public boolean configured() {
@@ -31,6 +35,6 @@ public record ProxySettings(
     }
 
     public static ProxySettings defaults() {
-        return new ProxySettings(true, DEFAULT_URL, "", 10, "Proxy", 10);
+        return new ProxySettings(true, DEFAULT_URL, "", 10, "Proxy", 10, DiscordSettings.defaults());
     }
 }

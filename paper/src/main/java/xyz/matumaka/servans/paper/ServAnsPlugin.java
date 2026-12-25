@@ -10,12 +10,14 @@ import xyz.matumaka.servans.common.db.Migrations;
 import xyz.matumaka.servans.common.model.ServerDescriptor;
 import xyz.matumaka.servans.common.rollup.MaintenanceService;
 import xyz.matumaka.servans.common.store.DataStore;
+import xyz.matumaka.servans.discord.DiscordStatusBot;
 import xyz.matumaka.servans.paper.cloud.CloudUploader;
 import xyz.matumaka.servans.paper.collect.ActivityCounters;
 import xyz.matumaka.servans.paper.collect.MetricsCollector;
 import xyz.matumaka.servans.paper.command.ServAnsCommand;
 import xyz.matumaka.servans.paper.config.Messages;
 import xyz.matumaka.servans.paper.config.PaperConfig;
+import xyz.matumaka.servans.paper.discord.PaperStatusProvider;
 import xyz.matumaka.servans.paper.placeholder.ServAnsPlaceholders;
 import xyz.matumaka.servans.paper.schedule.PaperScheduler;
 import xyz.matumaka.servans.paper.schedule.PlatformScheduler;
@@ -31,6 +33,7 @@ public final class ServAnsPlugin extends JavaPlugin {
     private PlatformScheduler scheduler;
     private CloudUploader uploader;
     private MetricsCollector collector;
+    private DiscordStatusBot discord;
     private SessionTracker sessions;
     private MaintenanceService maintenance;
     private PlatformScheduler.Cancellable maintenanceTask;
@@ -62,6 +65,8 @@ public final class ServAnsPlugin extends JavaPlugin {
             uploader = new CloudUploader(settings.cloud(), getDescription().getVersion(), logger);
             collector = new MetricsCollector(this, store, scheduler, worker, descriptor, counters, uploader, settings.collection(), settings.privacy(), logger, PaperScheduler.isFolia());
             collector.start();
+            discord = new DiscordStatusBot(logger, new PaperStatusProvider(this));
+            discord.apply(settings.discord());
             registerCommand();
             registerPlaceholders();
             maintenance = new MaintenanceService(database, settings.retention(), logger);
@@ -90,6 +95,10 @@ public final class ServAnsPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (discord != null) {
+            discord.stop();
+            discord = null;
+        }
         if (settingsTask != null) {
             settingsTask.cancel();
             settingsTask = null;
@@ -172,7 +181,8 @@ public final class ServAnsPlugin extends JavaPlugin {
             previous.collection(),
             previous.maintenance(),
             previous.privacy(),
-            previous.logging()
+            previous.logging(),
+            local.discord()
         );
         CloudUploader current = uploader;
         if (current != null) {
@@ -241,6 +251,9 @@ public final class ServAnsPlugin extends JavaPlugin {
         if (collector != null) {
             collector.applySettings(next.collection());
             collector.applyPrivacy(next.privacy());
+        }
+        if (discord != null) {
+            discord.apply(next.discord());
         }
         if (maintenance != null) {
             maintenance.updateRetention(next.retention());

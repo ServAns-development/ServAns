@@ -12,3 +12,18 @@ proxy:
   name: 'My Proxy'
   # How often the proxy reports online players and server counts, in seconds.
   interval-seconds: 10
+# Optional Discord status bot hosted by this proxy plugin.
+# When enabled it answers /status and /stats with the proxy's players and backends;
+# /tps replies that tick data is only available on Paper/Purpur/Folia backends.
+# Create a bot at https://discord.com/developers/applications and invite it with the
+# "bot" and "applications.commands" scopes. No privileged intents are needed.
+discord:
+  enabled: false
+  token: ''
+  # Register the slash commands to this one server so they appear instantly.
+  # Leave empty to register them globally (Discord can take up to an hour).
+  guild-id: ''
+  # Optional access lists. Leave both empty to let everyone use the commands in
+  # every channel the bot can see.
+  allowed-role-ids: []
+  allowed-channel-ids: []

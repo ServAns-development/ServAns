@@ -1,5 +1,6 @@
 package xyz.matumaka.servans.paper.config;
 
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -7,6 +8,8 @@ import xyz.matumaka.servans.common.ServAnsLogger;
 import xyz.matumaka.servans.common.config.CloudSettings;
 import xyz.matumaka.servans.common.config.DatabaseSettings;
 import xyz.matumaka.servans.common.config.DatabaseType;
+import xyz.matumaka.servans.common.config.DiscordConfig;
+import xyz.matumaka.servans.common.config.DiscordSettings;
 import xyz.matumaka.servans.common.config.ServerSettings;
 import xyz.matumaka.servans.common.config.Settings;
 import xyz.matumaka.servans.common.util.Ids;
@@ -15,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 public final class PaperConfig {
     private PaperConfig() {
@@ -62,7 +66,14 @@ public final class PaperConfig {
             config.getInt("database.pool-size", config.getInt("database.mysql.pool-size", 6)),
             config.getBoolean("database.mysql.use-ssl", false)
         );
-        return new Settings(new ServerSettings(id, name), cloud, null, database, null, null, null, null, null);
+        DiscordSettings discord = DiscordConfig.fromMap(discordSection(config));
+        return new Settings(new ServerSettings(id, name), cloud, null, database, null, null, null, null, null, discord);
+    }
+
+    /** The {@code discord} section as a plain map; missing or malformed sections fall back to defaults. */
+    private static Map<String, Object> discordSection(FileConfiguration config) {
+        ConfigurationSection section = config.getConfigurationSection("discord");
+        return section == null ? Map.of() : section.getValues(false);
     }
 
     private static void mergeDefaults(JavaPlugin plugin, ServAnsLogger logger) {

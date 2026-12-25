@@ -5,6 +5,7 @@ plugins {
 dependencies {
     compileOnly("com.velocitypowered:velocity-api:3.4.0")
     implementation(project(":proxy-common"))
+    implementation(project(":discord-common"))
 }
 
 tasks.processResources {

@@ -5,11 +5,17 @@ import xyz.matumaka.servans.common.config.CloudSettings;
 import xyz.matumaka.servans.common.config.CollectionSettings;
 import xyz.matumaka.servans.common.config.DatabaseSettings;
 import xyz.matumaka.servans.common.config.DatabaseType;
+import xyz.matumaka.servans.common.config.DiscordConfig;
+import xyz.matumaka.servans.common.config.DiscordSettings;
 import xyz.matumaka.servans.common.config.MaintenanceSettings;
 import xyz.matumaka.servans.common.config.ServerSettings;
 import xyz.matumaka.servans.common.config.Settings;
 import xyz.matumaka.servans.common.config.SettingsJson;
 import xyz.matumaka.servans.common.config.ThemeSettings;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -64,7 +70,7 @@ class ConfigTest {
             new CloudSettings(true, "https://example.com", "key", 10),
             null,
             new DatabaseSettings(DatabaseType.SQLITE, "servans.db", "127.0.0.1", 3306, "servans", "", "", 6, false),
-            null, null, null, null, null
+            null, null, null, null, null, null
         );
         Settings parsed = SettingsJson.parseJson("""
             {"settings":{
@@ -87,5 +93,53 @@ class ConfigTest {
         assertEquals("My SMP", parsed.theme().title());
         assertEquals("#7c3aed", parsed.theme().accentColor());
         assertEquals("my-server", parsed.server().id());
+        assertEquals(DiscordSettings.defaults(), parsed.discord());
+    }
+
+    @Test
+    void parsesDiscordSettings() {
+        DiscordSettings defaults = DiscordConfig.fromMap(null);
+        assertFalse(defaults.enabled());
+        assertFalse(defaults.configured());
+        assertFalse(defaults.guildScoped());
+        assertFalse(defaults.restrictRoles());
+        assertFalse(defaults.restrictChannels());
+
+        DiscordSettings parsed = DiscordConfig.fromMap(Map.of(
+            "enabled", true,
+            "token", "  secret-token  ",
+            "guild-id", 123456789012345678L,
+            "allowed-role-ids", List.of(111L, "222", "not-an-id", 0),
+            "allowed-channel-ids", List.of(" 333 ")
+        ));
+        assertTrue(parsed.enabled());
+        assertEquals("secret-token", parsed.token());
+        assertEquals("123456789012345678", parsed.guildId());
+        assertEquals(Set.of(111L, 222L), parsed.allowedRoleIds());
+        assertEquals(Set.of(333L), parsed.allowedChannelIds());
+        assertTrue(parsed.configured());
+        assertTrue(parsed.guildScoped());
+        assertTrue(parsed.restrictRoles());
+        assertTrue(parsed.restrictChannels());
+
+        // Enabled without a token never connects; a token without "enabled: true" does nothing either.
+        assertFalse(new DiscordSettings(true, "   ", "", Set.of(), Set.of()).configured());
+        assertFalse(new DiscordSettings(false, "secret-token", "", Set.of(), Set.of()).configured());
+        // Without a guild id commands are registered globally.
+        assertFalse(new DiscordSettings(true, "secret-token", "", Set.of(), Set.of()).guildScoped());
+    }
+
+    @Test
+    void keepsLocalDiscordSettingsWhenDashboardSettingsArrive() {
+        DiscordSettings local = new DiscordSettings(true, "secret-token", "42", Set.of(7L), Set.of());
+        Settings base = new Settings(
+            new ServerSettings("my-server", "My Server"),
+            new CloudSettings(true, "https://example.com", "key", 10),
+            null,
+            new DatabaseSettings(DatabaseType.SQLITE, "servans.db", "127.0.0.1", 3306, "servans", "", "", 6, false),
+            null, null, null, null, null, local
+        );
+        Settings parsed = SettingsJson.parseJson("{\"settings\":{\"collection\":{\"intervalSeconds\":30}}}", base);
+        assertEquals(local, parsed.discord());
     }
 }

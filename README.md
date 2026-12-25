@@ -35,6 +35,8 @@ ServAns is split across repositories:
 - Uploads samples to the dashboard and pulls per-server settings back from it every five minutes.
 - Adds `/servans` commands for live statistics, a manual sample and config reload.
 - Registers a PlaceholderAPI expansion for scoreboards, holograms and other plugins.
+- Optional Discord status bot hosted by the plugin itself: `/status`, `/stats` and `/tps` slash commands
+  with live server statistics. Off by default; enable it and enter the bot token in `config.yml`.
 - Optional Velocity and BungeeCord proxy plugins report network-wide player counts, each player's
   current backend and per-server player counts to a ServAns network.
 
@@ -93,11 +95,60 @@ config or trigger samples.
 - `/servans sample` collects and uploads a sample immediately.
 - `/servans version` shows the ServAns, server and runtime versions.
 - `/servans reload` reloads `config.yml` and refreshes dashboard settings in the background.
-  `server.*` and `database.*` changes still require a restart; `cloud.*` changes apply immediately.
+  `server.*` and `database.*` changes still require a restart; `cloud.*` and `discord.*` changes apply
+  immediately (the Discord bot is started, stopped or reconnected live).
 - `/servans help` lists every subcommand.
 
 All command output lives in `messages.yml` and uses MiniMessage formatting. Run `/servans reload` to
 apply message edits without a restart.
+
+## Discord status bot
+
+ServAns can host a small Discord bot itself, without running a separate bot process. It connects
+outbound to Discord through the bundled JDA library and answers three slash commands with
+ephemeral embeds (only the member who ran the command sees the reply, so channels stay clean):
+
+| Command | Paper, Purpur and Folia | Velocity and BungeeCord |
+| --- | --- | --- |
+| `/status` | Server name and version, players, uptime, TPS, MSPT, memory, CPU, world, chunk and entity totals | Proxy name and version, players, backends, uptime, memory, CPU and players per backend |
+| `/stats` | The same summary plus disk usage in one compact embed | Proxy summary plus disk usage and players per backend |
+| `/tps` | 1m, 5m and 15m TPS and average tick time, coloured by health | Explains that TPS and MSPT are only measured on Paper, Purpur and Folia backends |
+
+The feature is off by default. Set `discord.enabled` to `true` and paste the bot token into
+`discord.token` in `config.yml`. Create the bot at
+<https://discord.com/developers/applications> and invite it with the `bot` and
+`applications.commands` scopes. No privileged intents are needed. The token is read locally and is
+never sent to the dashboard, so keep `discord` out of anything you share.
+
+```yaml
+discord:
+  enabled: true
+  token: 'your-bot-token'
+  guild-id: '123456789012345678'
+  allowed-role-ids: []
+  allowed-channel-ids: []
+```
+
+- `discord.enabled` turns the bot on or off. With `false` nothing connects to Discord.
+- `discord.token` is the bot token. When `enabled` is `true` and the token is empty, the plugin logs
+  a warning and keeps running without the bot.
+- `discord.guild-id` registers the slash commands to that one server, where they appear immediately.
+  Leave it empty to register them globally; Discord can take up to an hour to show global commands.
+- `discord.allowed-role-ids` (optional) restricts the commands to members with at least one of the
+  listed role IDs. `discord.allowed-channel-ids` (optional) only answers in those channels. Leave
+  both empty to allow everyone in every channel the bot can see.
+- `/servans reload` applies `discord.*` changes immediately: enabling starts the bot, disabling stops
+  it, and a changed token, guild or access list reconnects it. The proxy plugins read their
+  `config.yml` at startup.
+
+The same `discord` block lives in the proxy plugins' `config.yml`, so the proxy can be the one
+hosting the bot; in that case `/status` and `/stats` describe the proxy and `/tps` has no tick data
+to show. ServAns merges the section into existing `config.yml` files on startup, and proxy configs
+without it get the section appended on the next start. Commands are registered when the bot
+connects. If the bot is disabled again, Discord keeps showing commands registered earlier until the
+bot is kicked from the server, because clearing them would require connecting while disabled. If
+the gateway connection drops, the bot tries again on the next settings refresh or `/servans reload`.
+Bundling JDA grows each jar by roughly 15 MB.
 
 ## Placeholders
 
@@ -140,7 +191,8 @@ return `never` until the first sample has completed; `sample_timestamp` returns 
 
 Collection, retention, maintenance, privacy, logging, alerts and theme are configured per server on
 the dashboard and fetched by the plugin at startup and every five minutes. The local `config.yml`
-only needs the dashboard connection and local storage settings.
+only needs the dashboard connection, local storage and the optional [Discord status bot](#discord-status-bot)
+settings.
 
 - `collection.interval-seconds` (10–3600) controls how often samples are collected.
 - `collection.world-stats` disables per-world chunk and entity sampling. It is skipped on Folia.
@@ -238,7 +290,9 @@ connects; it is used only for the admin network overview.
 - **Server host address.** The public address a server uploads from is stored on the server record so
   staff can show where servers are hosted. It is not a player address.
 - **No advertising or analytics SDKs.** The plugin contains no third-party telemetry, tracking or
-  advertising code. The only outbound requests go to the configured ServAns dashboard URL.
+  advertising code. The only outbound requests go to the configured ServAns dashboard URL, plus
+  Discord's gateway and REST API when the optional Discord status bot is enabled. The bot never
+  opens an inbound port, and its token stays in the local `config.yml`.
 - **Data deletion.** The local store exposes `DataStore#deletePlayer(UUID)`, which removes a player
   from the player, session and world-time tables. There is no in-game deletion command yet. On the
   dashboard, deleting a server removes its samples and player history.
@@ -266,11 +320,12 @@ Tables created by the automatic migrations:
 ## Architecture
 
 ```
-common/        Shared model, config records, JSON writer, database layer, migrations, rollups, DataStore
-paper/         Paper plugin: collector, scheduler adapter, uploader, commands, placeholders, messages
-proxy-common/  Shared proxy config loader, heartbeat snapshot and HTTP client
-velocity/      Velocity proxy plugin (scheduler, player and server snapshot)
-bungee/        BungeeCord proxy plugin (scheduler, player and server snapshot)
+common/         Shared model, config records, JSON writer, database layer, migrations, rollups, DataStore
+discord-common/ Shared Discord status bot: status model, embed renderer, slash commands, JDA lifecycle
+paper/          Paper plugin: collector, scheduler adapter, uploader, commands, placeholders, messages
+proxy-common/   Shared proxy config loader, heartbeat snapshot and HTTP client
+velocity/       Velocity proxy plugin (scheduler, player and server snapshot)
+bungee/         BungeeCord proxy plugin (scheduler, player and server snapshot)
 ```
 
 | Area | Main classes |
@@ -282,6 +337,7 @@ bungee/        BungeeCord proxy plugin (scheduler, player and server snapshot)
 | Local persistence | `DataStore`, `Database`, `Migrations` |
 | Maintenance | `MaintenanceService` |
 | Commands and placeholders | `ServAnsCommand`, `ServAnsPlaceholders`, `Messages` |
+| Discord status bot | `DiscordSettings`, `DiscordConfig`, `DiscordStatusBot`, `DiscordCommandListener`, `StatusEmbeds`, `ServerStatus`, `PaperStatusProvider` |
 | Proxy network heartbeat | `ProxyConfig`, `ProxySnapshot`, `ProxyCloudClient`, `ServAnsVelocityPlugin`, `ServAnsBungeePlugin` |
 
 ## Credits
@@ -333,7 +389,9 @@ The local database is created at `plugins/ServAns/servans.db` by default.
 Proxy jars are installed the same way: drop `ServAns-Velocity-2.0.jar` into Velocity's `plugins/` or
 `ServAns-Bungee-2.0.jar` into BungeeCord's `plugins/`, let the plugin generate `config.yml`, then set
 `cloud.key` to the network key and restart the proxy. The proxy config only has `cloud.*`
-(`enabled`, `url`, `key`, `timeout-seconds`) and `proxy.*` (`name`, `interval-seconds`).
+(`enabled`, `url`, `key`, `timeout-seconds`), `proxy.*` (`name`, `interval-seconds`) and `discord.*`
+(the optional [Discord status bot](#discord-status-bot): `enabled`, `token`, `guild-id`,
+`allowed-role-ids`, `allowed-channel-ids`).
 
 ### Configuration
 
@@ -360,6 +418,12 @@ database:
     username: servans
     password: ''
     use-ssl: false
+discord:
+  enabled: false
+  token: ''
+  guild-id: ''
+  allowed-role-ids: []
+  allowed-channel-ids: []
 ```
 
 ServAns merges new keys into an existing `config.yml` on startup, so upgrades do not require deleting
@@ -379,6 +443,10 @@ an inbound web server.
 - `network.server-name` is the name the proxy uses for this backend (for example `lobby`). When
   empty, the plugin sends its configured `server.name` instead.
 - `database.pool-size` applies to SQLite and MySQL.
+- `discord.*` configures the optional [Discord status bot](#discord-status-bot). `enabled` turns it
+  on, `token` holds the bot token, `guild-id` scopes command registration to one server (empty for
+  global commands), and `allowed-role-ids` / `allowed-channel-ids` optionally restrict who may use
+  the commands and where.
 
 To use MySQL, set `database.type: mysql` and fill in the `mysql` block. Schema migrations run
 automatically on startup. Use a dedicated database and user.

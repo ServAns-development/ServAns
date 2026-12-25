@@ -63,7 +63,8 @@ public final class SettingsJson {
             collectionSettings,
             maintenanceSettings,
             privacySettings,
-            loggingSettings
+            loggingSettings,
+            base.discord()
         );
     }
 

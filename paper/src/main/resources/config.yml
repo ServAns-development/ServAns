@@ -27,3 +27,20 @@ database:
     username: servans
     password: ''
     use-ssl: false
+# Optional Discord status bot hosted by this plugin.
+# When enabled it connects to Discord and answers /status, /stats and /tps with live
+# server statistics (ephemeral replies). Create a bot at
+# https://discord.com/developers/applications and invite it with the "bot" and
+# "applications.commands" scopes; no privileged intents or open ports are needed.
+# The token stays in this file and is never sent to the dashboard.
+discord:
+  enabled: false
+  token: ''
+  # Register the slash commands to this one server so they appear instantly.
+  # Leave empty to register them globally (Discord can take up to an hour).
+  guild-id: ''
+  # Optional access lists. Leave both empty to let everyone use the commands in
+  # every channel the bot can see. With roles set, a member needs at least one of
+  # them; with channels set, the command must be used in one of those channels.
+  allowed-role-ids: []
+  allowed-channel-ids: []

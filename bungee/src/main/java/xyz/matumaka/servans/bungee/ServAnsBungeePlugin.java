@@ -4,6 +4,9 @@ import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.plugin.Plugin;
 import net.md_5.bungee.api.config.ServerInfo;
 import xyz.matumaka.servans.common.ServAnsLogger;
+import xyz.matumaka.servans.discord.DiscordStatusBot;
+import xyz.matumaka.servans.discord.ProcessMetrics;
+import xyz.matumaka.servans.discord.ServerStatus;
 import xyz.matumaka.servans.proxy.ProxyCloudClient;
 import xyz.matumaka.servans.proxy.ProxyConfig;
 import xyz.matumaka.servans.proxy.ProxySettings;
@@ -23,41 +26,46 @@ public final class ServAnsBungeePlugin extends Plugin {
     private ProxyCloudClient client;
     private ProxySettings settings;
     private int heartbeatTask = -1;
+    private DiscordStatusBot discord;
 
     @Override
     public void onEnable() {
+        ServAnsLogger logger = new ServAnsLogger() {
+            @Override
+            public void info(String message) {
+                getLogger().info(message);
+            }
+
+            @Override
+            public void warn(String message) {
+                getLogger().warning(message);
+            }
+
+            @Override
+            public void error(String message, Throwable error) {
+                getLogger().log(Level.SEVERE, message, error);
+            }
+
+            @Override
+            public void debug(String message) {
+                getLogger().fine(message);
+            }
+        };
         try {
             settings = ProxyConfig.load(
                 getDataFolder().toPath().resolve("config.yml"),
                 getResourceAsStream("config.yml")
             );
+            // The Discord status bot is local to the proxy and works even when the
+            // dashboard connection is not configured yet.
+            discord = new DiscordStatusBot(logger, this::discordStatus);
+            discord.apply(settings.discord());
             if (!settings.configured()) {
                 getLogger().warning("ServAns is not connected yet: set cloud.key in "
                     + getDataFolder().toPath().resolve("config.yml")
                     + " to the network key from the dashboard, then restart the proxy.");
                 return;
             }
-            ServAnsLogger logger = new ServAnsLogger() {
-                @Override
-                public void info(String message) {
-                    getLogger().info(message);
-                }
-
-                @Override
-                public void warn(String message) {
-                    getLogger().warning(message);
-                }
-
-                @Override
-                public void error(String message, Throwable error) {
-                    getLogger().log(Level.SEVERE, message, error);
-                }
-
-                @Override
-                public void debug(String message) {
-                    getLogger().fine(message);
-                }
-            };
             client = new ProxyCloudClient(settings, getDescription().getVersion(), logger);
             heartbeatTask = getProxy().getScheduler()
                 .schedule(this, this::heartbeat, 2L, settings.intervalSeconds(), TimeUnit.SECONDS)
@@ -71,6 +79,10 @@ public final class ServAnsBungeePlugin extends Plugin {
 
     @Override
     public void onDisable() {
+        if (discord != null) {
+            discord.stop();
+            discord = null;
+        }
         if (heartbeatTask >= 0) {
             getProxy().getScheduler().cancel(heartbeatTask);
             heartbeatTask = -1;
@@ -91,6 +103,28 @@ public final class ServAnsBungeePlugin extends Plugin {
         } catch (Throwable error) {
             getLogger().warning("Could not collect network heartbeat: " + error.getMessage());
         }
+    }
+
+    /** Live values for the Discord /status, /stats and /tps commands. Called from JDA's thread. */
+    private ServerStatus discordStatus() {
+        ProxySnapshot current = snapshot();
+        long[] disk = ProcessMetrics.diskUsage(getDataFolder().toPath());
+        List<ServerStatus.Backend> backends = current.servers().stream()
+            .map(server -> new ServerStatus.Backend(server.name(), server.players()))
+            .toList();
+        return ServerStatus.builder()
+            .name(current.proxyName())
+            .software(current.software())
+            .version(current.version())
+            .proxy(true)
+            .players(current.players(), current.maxPlayers())
+            .memory(ProcessMetrics.memoryUsed(), ProcessMetrics.memoryMax())
+            .cpu(ProcessMetrics.cpuPercent())
+            .disk(disk[0], disk[1])
+            .uptime(ProcessMetrics.uptimeMillis())
+            .backends(backends)
+            .capturedAt(current.timestamp())
+            .build();
     }
 
     private ProxySnapshot snapshot() {

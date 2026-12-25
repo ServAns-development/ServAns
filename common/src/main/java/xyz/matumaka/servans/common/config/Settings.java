@@ -9,7 +9,8 @@ public record Settings(
     CollectionSettings collection,
     MaintenanceSettings maintenance,
     PrivacySettings privacy,
-    LoggingSettings logging
+    LoggingSettings logging,
+    DiscordSettings discord
 ) {
     public Settings {
         server = server == null ? new ServerSettings("", "Minecraft Server") : server;
@@ -21,5 +22,7 @@ public record Settings(
         maintenance = maintenance == null ? MaintenanceSettings.defaults() : maintenance;
         privacy = privacy == null ? PrivacySettings.defaults() : privacy;
         logging = logging == null ? LoggingSettings.defaults() : logging;
+        // Local-only feature: never part of the dashboard payload, so it stays as loaded from config.yml.
+        discord = discord == null ? DiscordSettings.defaults() : discord;
     }
 }

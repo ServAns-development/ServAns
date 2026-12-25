@@ -13,6 +13,9 @@ import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import org.slf4j.Logger;
 import xyz.matumaka.servans.common.ServAnsLogger;
+import xyz.matumaka.servans.discord.DiscordStatusBot;
+import xyz.matumaka.servans.discord.ProcessMetrics;
+import xyz.matumaka.servans.discord.ServerStatus;
 import xyz.matumaka.servans.proxy.ProxyCloudClient;
 import xyz.matumaka.servans.proxy.ProxyConfig;
 import xyz.matumaka.servans.proxy.ProxySettings;
@@ -39,6 +42,7 @@ public final class ServAnsVelocityPlugin {
     private ProxyCloudClient client;
     private ProxySettings settings;
     private ScheduledTask heartbeatTask;
+    private DiscordStatusBot discord;
 
     @Inject
     public ServAnsVelocityPlugin(ProxyServer server, Logger logger, @DataDirectory Path dataDirectory) {
@@ -75,6 +79,10 @@ public final class ServAnsVelocityPlugin {
             Path configFile = dataDirectory.resolve("config.yml");
             InputStream defaults = getClass().getClassLoader().getResourceAsStream("config.yml");
             settings = ProxyConfig.load(configFile, defaults);
+            // The Discord status bot is local to the proxy and works even when the
+            // dashboard connection is not configured yet.
+            discord = new DiscordStatusBot(servAnsLogger, this::discordStatus);
+            discord.apply(settings.discord());
             if (!settings.configured()) {
                 logger.warn("ServAns is not connected yet: set cloud.key in " + configFile
                     + " to the network key from the dashboard, then restart the proxy.");
@@ -95,6 +103,10 @@ public final class ServAnsVelocityPlugin {
 
     @Subscribe
     public void onProxyShutdown(ProxyShutdownEvent event) {
+        if (discord != null) {
+            discord.stop();
+            discord = null;
+        }
         if (heartbeatTask != null) {
             heartbeatTask.cancel();
             heartbeatTask = null;
@@ -115,6 +127,28 @@ public final class ServAnsVelocityPlugin {
         } catch (Throwable error) {
             logger.warn("Could not collect network heartbeat: " + error.getMessage());
         }
+    }
+
+    /** Live values for the Discord /status, /stats and /tps commands. Called from JDA's thread. */
+    private ServerStatus discordStatus() {
+        ProxySnapshot current = snapshot();
+        long[] disk = ProcessMetrics.diskUsage(dataDirectory);
+        List<ServerStatus.Backend> backends = current.servers().stream()
+            .map(server -> new ServerStatus.Backend(server.name(), server.players()))
+            .toList();
+        return ServerStatus.builder()
+            .name(current.proxyName())
+            .software(current.software())
+            .version(current.version())
+            .proxy(true)
+            .players(current.players(), current.maxPlayers())
+            .memory(ProcessMetrics.memoryUsed(), ProcessMetrics.memoryMax())
+            .cpu(ProcessMetrics.cpuPercent())
+            .disk(disk[0], disk[1])
+            .uptime(ProcessMetrics.uptimeMillis())
+            .backends(backends)
+            .capturedAt(current.timestamp())
+            .build();
     }
 
     private ProxySnapshot snapshot() {

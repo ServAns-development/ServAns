@@ -1,2 +1,2 @@
 rootProject.name = "ServAns"
-include("common", "paper", "proxy-common", "velocity", "bungee")
+include("common", "discord-common", "paper", "proxy-common", "velocity", "bungee")
